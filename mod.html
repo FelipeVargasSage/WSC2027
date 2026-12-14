@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#001A69">
+<meta name="robots" content="noindex">
+<title>Moderador - Tales from the Field</title>
+<link rel="icon" href="assets/img/sage-s.svg">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  body { background: #F3F8FF; min-height: 100vh; }
+  header { background: var(--navy); color: var(--white); padding: 14px 18px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  header img { height: 22px; display: block; }
+  header .t { font-family: var(--font-display); font-weight: 500; font-size: 15px; color: var(--pale); }
+  header .lang { background: transparent; color: var(--white); border: 2px solid rgba(255,255,255,.4); padding: 4px 10px; font-weight: 700; font-size: 12px; }
+  main { padding: 16px 16px 60px; max-width: 620px; margin: 0 auto; }
+  .box { background: var(--white); padding: 16px; margin-bottom: 14px; border-top: 4px solid var(--blue); }
+  .box h2 { font-size: 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .box h2 small { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .kpi { background: var(--pale); padding: 10px; text-align: center; }
+  .kpi b { display: block; font-family: var(--font-display); font-size: 26px; color: var(--navy); line-height: 1; }
+  .kpi span { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .phases { display: grid; gap: 6px; }
+  .ph { display: flex; align-items: center; gap: 10px; border: 2px solid var(--line); background: var(--white); padding: 11px 12px; text-align: left; font-weight: 700; color: var(--navy); cursor: pointer; }
+  .ph i { font-style: normal; width: 26px; height: 26px; display: grid; place-items: center; background: var(--pale); font-size: 13px; flex: none; }
+  .ph.on { background: var(--navy); color: var(--white); border-color: var(--navy); }
+  .ph.on i { background: var(--teal); color: var(--navy); }
+  .ph.past { color: var(--muted); }
+  .ph small { margin-left: auto; font-weight: 600; font-size: 11px; opacity: .7; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row .btn { flex: 1; min-width: 90px; padding: 10px 12px; min-height: 44px; font-size: 14px; }
+  .tog { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--pale); font-weight: 600; color: var(--navy); }
+  .sw { width: 54px; height: 30px; background: var(--line); border: 0; position: relative; cursor: pointer; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; background: var(--white); transition: left .15s; }
+  .sw.on { background: var(--teal); } .sw.on::after { left: 28px; }
+  .tl { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--pale); font-size: 13px; }
+  .tl b { font-family: var(--font-display); font-size: 18px; color: var(--navy); }
+  .tl .c { font-weight: 700; color: var(--navy); }
+  .tl .m { color: var(--muted); font-size: 12px; }
+  .tl button { background: none; border: 2px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; padding: 4px 8px; }
+  .pill { display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: var(--blue); }
+  .pill.am { background: var(--am); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { border: 2px solid var(--line); background: var(--white); padding: 8px 10px; font-weight: 700; color: var(--navy); font-size: 13px; }
+  .seg button.on { background: var(--blue); border-color: var(--blue); }
+  .login { max-width: 380px; margin: 40px auto; padding: 0 18px; }
+  .timer { font-family: var(--font-display); font-weight: 700; font-size: 34px; color: var(--navy); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  a.lnk { color: var(--navy); font-weight: 700; }
+</style>
+</head>
+<body>
+<header><div style="display:flex;align-items:center;gap:12px"><img src="assets/img/sage-logo-white.svg" alt="Sage"><span class="t" id="ht"></span></div><button class="lang" id="lang">EN</button></header>
+<main id="app"></main>
+
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/demo.js"></script>
+<script>
+const { $, $$, esc, toast, isDemo, rpc, PHASES, FIELDS, DemoBus, activeCases, caseById, filledCount, fallbackCode, fmtClock } = WSC;
+let L = localStorage.getItem("wsc-mod-lang") || "es";
+const T = {
+  es: { title: "Moderador", pass: "Clave del moderador", enter: "Entrar", demo: "Ver modo demo", demoHint: "Simulación fija con participantes ficticios. No toca los datos reales.",
+    wrong: "Clave incorrecta", people: "Personas", countries: "Países", tables: "Mesas con caso", submitted: "Enviadas", scores: "Escalas", votes: "Votos",
+    phase: "Fase en pantalla", next: "Siguiente fase", controls: "Controles", scan: "Escaneo de cartas abierto", ratings: "Escalas abiertas para participantes",
+    timer: "Temporizador", stop: "Quitar", code: "Codificar respuestas", coding: "Codificando...", coded: "Codificado", notCoded: "Aún sin codificar",
+    resultsCase: "Caso en pantalla (resultados)", auto: "Rotar", revealCase: "Caso a revelar", tablesT: "Mesas", reset: "Reiniciar", noLeader: "sin líder",
+    choosing: "eligiendo", links: "Enlaces", openScreen: "Abrir pantalla pública", openPart: "Página de participantes", settings: "Ajustes",
+    maxCase: "Máximo de mesas por caso", resetAll: "Borrar todo y empezar de cero", confirmReset: "Escribe BORRAR para confirmar", logout: "Salir",
+    changePass: "Cambiar clave", newPass: "Nueva clave", demoOn: "MODO DEMO", demoRestart: "Reiniciar simulación", resetTableQ: "¿Reiniciar la mesa",
+    codeFallback: "Sin clave de IA: se codificó por palabras clave.", codeOk: "Respuestas codificadas", nothing: "Aún no hay respuestas",
+    tipCode: "Resume con IA cada pregunta por caso. Puedes volver a codificar cuando lleguen más respuestas." },
+  en: { title: "Moderator", pass: "Moderator password", enter: "Sign in", demo: "Open demo mode", demoHint: "Fixed simulation with fictitious participants. Real data is not touched.",
+    wrong: "Wrong password", people: "People", countries: "Countries", tables: "Tables with case", submitted: "Submitted", scores: "Scorecards", votes: "Votes",
+    phase: "Phase on screen", next: "Next phase", controls: "Controls", scan: "Card scanning open", ratings: "Scorecards open to participants",
+    timer: "Timer", stop: "Clear", code: "Code answers", coding: "Coding...", coded: "Coded", notCoded: "Not coded yet",
+    resultsCase: "Case on screen (results)", auto: "Rotate", revealCase: "Case to reveal", tablesT: "Tables", reset: "Reset", noLeader: "no leader",
+    choosing: "choosing", links: "Links", openScreen: "Open public screen", openPart: "Participant page", settings: "Settings",
+    maxCase: "Max tables per case", resetAll: "Delete everything and start over", confirmReset: "Type BORRAR to confirm", logout: "Sign out",
+    changePass: "Change password", newPass: "New password", demoOn: "DEMO MODE", demoRestart: "Restart simulation", resetTableQ: "Reset table",
+    codeFallback: "No AI key: coded by keywords.", codeOk: "Answers coded", nothing: "No answers yet",
+    tipCode: "AI summarizes each question per case. You can code again as more answers arrive." }
+};
+const t = (k) => T[L][k] || k;
+$("#lang").onclick = () => { L = L === "es" ? "en" : "es"; localStorage.setItem("wsc-mod-lang", L); $("#lang").textContent = L === "es" ? "EN" : "ES"; render(true); };
+$("#lang").textContent = L === "es" ? "EN" : "ES";
+
+const app = $("#app");
+let pass = sessionStorage.getItem("wsc-mod-pass");
+let snap = null, skew = 0, busy = false;
+
+/* ---------- backends ---------- */
+const live = {
+  snapshot: () => rpc("screen_snapshot"),
+  set: (patch) => rpc("mod_set", { p: pass, patch }),
+  resetTable: (tn) => rpc("mod_reset_table", { p: pass, t: tn }),
+  resetAll: () => rpc("mod_reset_all", { p: pass }),
+  async code() {
+    try {
+      const { data, error } = await WSC.client().functions.invoke("code-responses", { body: { pass } });
+      if (error || !data || data.error) throw new Error(data?.error || error?.message || "fail");
+      return "ai";
+    } catch (e) {
+      const s = await rpc("screen_snapshot");
+      await rpc("mod_save_coded", { p: pass, data: fallbackCode(s) });
+      return "fallback";
+    }
+  }
+};
+let engine = null;
+const demo = {
+  snapshot: async () => engine.snapshot(),
+  set: async (patch) => engine.set(patch),
+  resetTable: async () => {},
+  resetAll: async () => engine.reset(),
+  code: async () => { engine.code(); return "ai"; }
+};
+const B = isDemo ? demo : live;
+
+/* ---------- login ---------- */
+function loginView() {
+  $("#ht").textContent = t("title");
+  app.innerHTML = `<div class="login">
+    <h1 style="font-size:28px;margin:10px 0 6px">Tales from the Field</h1><p class="note" style="margin:0 0 24px">WSC 2027 - ${t("title")}</p>
+    <form id="lf"><label class="field"><span>${t("pass")}</span><input class="input" type="password" id="pw" autocomplete="current-password" required></label>
+    <button class="btn btn--block">${t("enter")}</button></form>
+    <div style="margin-top:34px;padding-top:20px;border-top:2px solid var(--line)">
+      <a class="btn btn--ghost btn--block" href="demo.html">${t("demo")}</a><p class="note">${t("demoHint")}</p></div></div>`;
+  $("#lf").onsubmit = async (e) => {
+    e.preventDefault(); const p = $("#pw").value;
+    try { if (await rpc("mod_login", { p })) { pass = p; sessionStorage.setItem("wsc-mod-pass", p); start(); } else toast(t("wrong")); }
+    catch (err) { toast("Error: " + err.message); }
+  };
+}
+
+/* ---------- dashboard ---------- */
+async function act(fn, msg) {
+  if (busy) return; busy = true;
+  try { await fn(); if (msg) toast(msg); await pull(); }
+  catch (e) { toast("Error: " + (e.message || e)); if (/not_authorized/.test(e.message)) { sessionStorage.removeItem("wsc-mod-pass"); pass = null; loginView(); } }
+  busy = false;
+}
+function setPhase(k) {
+  const patch = { phase: k };
+  if (!isDemo) {
+    if (k === "scan") patch.scan_open = true;
+    if (k === "work") { patch.scan_open = true; patch.ratings_open = true; }
+    if (k === "vote") patch.ratings_open = false;
+    if (["results", "vote", "reveal", "close"].includes(k)) patch.scan_open = false;
+  }
+  act(() => B.set(patch));
+}
+
+function kpisHtml(s) {
+  const chosen = s.tables.filter((x) => x.chosen).length, sub = s.tables.filter((x) => x.submitted).length;
+  const nCountries = new Set(s.people.map((p) => p.country)).size;
+  const nVotes = s.votes.reduce((a, v) => a + v.n, 0);
+  return `<div class="kpi"><b>${s.people.length}</b><span>${t("people")}</span></div>
+      <div class="kpi"><b>${nCountries}</b><span>${t("countries")}</span></div>
+      <div class="kpi"><b>${chosen}/${s.tables.length}</b><span>${t("tables")}</span></div>
+      <div class="kpi"><b>${sub}</b><span>${t("submitted")}</span></div>
+      <div class="kpi"><b>${s.ratings.length}</b><span>${t("scores")}</span></div>
+      <div class="kpi"><b>${nVotes}</b><span>${t("votes")}</span></div>
+      <div class="kpi" style="grid-column:span 2"><b class="timer" id="clk" style="font-size:26px">--:--</b><span>${t("timer")}</span></div>`;
+}
+function tablesHtml(s) {
+  return s.tables.map((x) => { const c = caseById(s, x.chosen); return `<div class="tl"><b>${x.t}</b>
+    <div>${c ? `<div class="c"><span class="pill ${c.brand === "AM" ? "am" : ""}"></span>${esc(c.title)}</div><div class="m">${x.leader ? esc(x.leader) : t("noLeader")} - ${filledCount(x.r)}/7${x.submitted ? " - OK" : ""} - ${x.members || 0} pax</div>` : `<div class="m">${t("choosing")} (${esc(x.sage)} / ${esc(x.am)})</div>`}</div>
+    <button data-rt="${x.t}">${t("reset")}</button></div>`; }).join("");
+}
+let lastSkel = "", lastKpi = "", lastTab = "";
+function render(force) {
+  if (!snap) return;
+  const s = snap, st = s.state;
+  const actv = activeCases(s);
+  const all = s.cases.filter((c) => !c.pending);
+  const hasAnswers = s.tables.some((x) => filledCount(x.r));
+  const skel = JSON.stringify([st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
+  if (force || skel !== lastSkel) {
+    lastSkel = skel; lastKpi = ""; lastTab = "";
+    $("#ht").textContent = t("title") + (isDemo ? " - " + t("demoOn") : "");
+    const ci = PHASES.findIndex((p) => p.key === st.phase);
+    app.innerHTML = `
+    ${isDemo ? `<div class="box" style="border-top-color:var(--am)"><h2>${t("demoOn")}</h2><div class="row">
+      <a class="btn btn--blue" href="screen.html?demo=1" target="_blank">${t("openScreen")}</a>
+      <a class="btn btn--ghost" href="index.html?demo=1" target="_blank">${t("openPart")}</a>
+      <button class="btn btn--ghost" data-a="demoreset">${t("demoRestart")}</button></div></div>` : ""}
+    <div class="box"><div class="kpis" id="kpis"></div></div>
+    <div class="box"><h2>${t("phase")}</h2>
+      <div class="phases">${PHASES.map((p, i) => `<button class="ph ${i === ci ? "on" : i < ci ? "past" : ""}" data-p="${p.key}"><i>${i + 1}</i>${esc(p[L])}<small>${esc(L === "es" ? p.en : p.es)}</small></button>`).join("")}</div>
+      ${ci < PHASES.length - 1 ? `<button class="btn btn--teal btn--block" style="margin-top:12px" data-p="${PHASES[ci + 1].key}">${t("next")}: ${esc(PHASES[ci + 1][L])}</button>` : ""}
+    </div>
+    <div class="box"><h2>${t("controls")}</h2>
+      <div class="tog"><span>${t("scan")}</span><button class="sw ${st.scan_open ? "on" : ""}" data-sw="scan_open"></button></div>
+      <div class="tog"><span>${t("ratings")}</span><button class="sw ${st.ratings_open ? "on" : ""}" data-sw="ratings_open"></button></div>
+      <div style="margin-top:12px;font-weight:700;color:var(--navy);font-size:14px">${t("timer")}</div>
+      <div class="row" style="margin-top:8px">${[5, 10, 12, 15].map((m) => `<button class="btn btn--ghost" data-tm="${m}">${m} min</button>`).join("")}
+        <button class="btn btn--ghost" data-tm="+2">+2</button><button class="btn btn--ghost" data-tm="0">${t("stop")}</button></div>
+    </div>
+    <div class="box"><h2>${t("code")}<small>${st.coded_at ? t("coded") + " " + new Date(st.coded_at).toLocaleTimeString() : t("notCoded")}</small></h2>
+      <button class="btn btn--block" data-a="code" id="code" ${hasAnswers ? "" : "disabled"}>${t("code")}</button>
+      <p class="note">${t("tipCode")}</p>
+      <div style="margin-top:12px;font-weight:700;color:var(--navy);font-size:14px">${t("resultsCase")}</div>
+      <div class="seg" style="margin-top:8px"><button data-rc="" class="${!st.results_case ? "on" : ""}">${t("auto")}</button>${actv.map((c) => `<button data-rc="${c.id}" class="${st.results_case === c.id ? "on" : ""}">${esc(c.title)}</button>`).join("")}</div>
+      <div style="margin-top:14px;font-weight:700;color:var(--navy);font-size:14px">${t("revealCase")}</div>
+      <div class="seg" style="margin-top:8px"><button data-rv="" class="${!st.reveal_case ? "on" : ""}">${t("auto")}</button>${all.map((c) => `<button data-rv="${c.id}" class="${st.reveal_case === c.id ? "on" : ""}">${esc(c.title)}</button>`).join("")}</div>
+    </div>
+    <div class="box"><h2>${t("tablesT")}</h2><div id="tbls"></div></div>
+    ${isDemo ? "" : `<div class="box"><h2>${t("links")}</h2>
+      <p style="margin:0 0 8px"><a class="lnk" href="screen.html" target="_blank">${t("openScreen")}</a></p>
+      <p style="margin:0 0 8px"><a class="lnk" href="./" target="_blank">${t("openPart")}</a></p>
+      <p style="margin:0"><a class="lnk" href="demo.html" target="_blank">${t("demo")}</a></p></div>
+    <div class="box" style="border-top-color:var(--danger)"><h2>${t("settings")}</h2>
+      <div class="tog"><span>${t("maxCase")}</span><span class="row" style="flex:none">${[3, 4, 5, 6].map((n) => `<button class="btn ${st.max_per_case === n ? "btn--blue" : "btn--ghost"}" style="min-width:44px;flex:none" data-mx="${n}">${n}</button>`).join("")}</span></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn--ghost" data-a="pass">${t("changePass")}</button><button class="btn btn--ghost" data-a="logout">${t("logout")}</button></div>
+      <button class="btn btn--danger btn--block" style="margin-top:10px" data-a="resetall">${t("resetAll")}</button></div>`}`;
+  }
+  const k = kpisHtml(s); if (k !== lastKpi) { $("#kpis").innerHTML = k; lastKpi = k; }
+  const tb = tablesHtml(s); if (tb !== lastTab) { $("#tbls").innerHTML = tb; lastTab = tb; }
+  tick();
+}
+// one delegated click handler: survives re-renders
+app.addEventListener("click", (e) => {
+  const b = e.target.closest("button,[data-p]"); if (!b || !snap) return;
+  const st = snap.state, d = b.dataset;
+  if (d.p) return setPhase(d.p);
+  if (d.sw) return act(() => B.set({ [d.sw]: !st[d.sw] }));
+  if (d.tm) {
+    const nowS = Date.now() + skew; let end = null;
+    if (d.tm === "+2") { const cur = st.timer_end ? Math.max(new Date(st.timer_end).getTime(), nowS) : nowS; end = new Date(cur + 120000).toISOString(); }
+    else if (d.tm !== "0") end = new Date(nowS + (+d.tm) * 60000).toISOString();
+    return act(() => B.set({ timer_end: end || "" }));
+  }
+  if (d.rc !== undefined) return act(() => B.set({ results_case: d.rc }));
+  if (d.rv !== undefined) return act(() => B.set({ reveal_case: d.rv }));
+  if (d.rt) { if (confirm(t("resetTableQ") + " " + d.rt + "?")) act(() => B.resetTable(+d.rt)); return; }
+  if (d.mx) return act(() => B.set({ max_per_case: +d.mx }));
+  if (d.a === "code") { b.disabled = true; b.textContent = t("coding"); return act(async () => { const how = await B.code(); toast(how === "ai" ? t("codeOk") : t("codeFallback"), 4000); }); }
+  if (d.a === "demoreset") { engine.reset(); return pull(); }
+  if (d.a === "resetall") { if (prompt(t("confirmReset")) === "BORRAR") act(() => B.resetAll(), "OK"); return; }
+  if (d.a === "logout") { sessionStorage.removeItem("wsc-mod-pass"); pass = null; return loginView(); }
+  if (d.a === "pass") { const n = prompt(t("newPass")); if (n) act(async () => { await rpc("mod_change_password", { p: pass, newp: n }); pass = n; sessionStorage.setItem("wsc-mod-pass", n); }, "OK"); }
+});
+function tick() {
+  const el = $("#clk"); if (!el || !snap) return;
+  const end = snap.state.timer_end ? new Date(snap.state.timer_end).getTime() : null;
+  el.textContent = end ? fmtClock(end - (Date.now() + skew)) : "--:--";
+}
+setInterval(tick, 500);
+
+async function pull() {
+  try {
+    snap = await B.snapshot(); skew = snap.now ? new Date(snap.now).getTime() - Date.now() : 0;
+    if (isDemo) DemoBus.post({ type: "snap", snap });
+    render();
+  } catch (e) { console.warn(e); }
+}
+function start() {
+  pull();
+  setInterval(pull, isDemo ? 400 : 3000);
+}
+
+if (isDemo) {
+  engine = WSCDemo.Engine(); start();
+} else if (pass) {
+  rpc("mod_login", { p: pass }).then((ok) => ok ? start() : loginView()).catch(loginView);
+} else loginView();
+</script>
+</body>
+</html>

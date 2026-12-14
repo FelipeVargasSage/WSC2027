@@ -1,0 +1,86 @@
+/* WSC 2027 - Tales from the Field. Sage design system tokens. */
+@font-face { font-family: "Sage Peak"; src: url("../fonts/SagePeak-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Sage Peak"; src: url("../fonts/SagePeak-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Sage Peak"; src: url("../fonts/SagePeak-Bold.otf") format("opentype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Open Sans"; src: url("../fonts/OpenSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Open Sans"; src: url("../fonts/OpenSans-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Open Sans"; src: url("../fonts/OpenSans-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  --navy: #001A69;
+  --navy-tint: #001F83;
+  --navy-deep: #00103F;
+  --blue: #348AF7;
+  --teal: #08C9C4;
+  --pale: #D9EEFF;
+  --white: #FFFFFF;
+  --ink: #0B1220;
+  --muted: #4A5A80;
+  --line: #C9DDF5;
+  --am: #FDBE16;
+  --am-deep: #FBA518;
+  --danger: #C8102E;
+  --ok: #08C9C4;
+  --font-display: "Sage Peak", "Open Sans", Arial, sans-serif;
+  --font-body: "Open Sans", Aptos, Arial, sans-serif;
+  --r: 12px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font-body); color: var(--ink); background: var(--white); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; }
+h1, h2, h3, .display { font-family: var(--font-display); color: var(--navy); margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+.hidden { display: none !important; }
+
+/* Curved highlight behind a key word */
+.hl { display: inline-block; padding: 0.02em 0.28em 0.12em; background: var(--teal); color: var(--navy);
+  clip-path: polygon(0 10%, 25% 4%, 50% 1%, 75% 0, 100% 2%, 100% 90%, 75% 89%, 50% 91%, 25% 95%, 0 100%); }
+.hl--blue { background: var(--blue); }
+.hl--pale { background: var(--pale); }
+.hl--am { background: var(--am); }
+
+/* Curved tag band */
+.tag { display: inline-block; padding: .45em 1.4em .65em; background: var(--blue); color: var(--navy);
+  font-family: var(--font-display); font-weight: 500; line-height: 1.2;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1670 290' preserveAspectRatio='none'%3E%3Cpath d='M4 40Q835 -40 1666 40V288Q835 182 4 288Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1670 290' preserveAspectRatio='none'%3E%3Cpath d='M4 40Q835 -40 1666 40V288Q835 182 4 288Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+.tag--teal { background: var(--teal); }
+.tag--pale { background: var(--pale); }
+.tag--am { background: var(--am); }
+.tag--navy { background: var(--navy); color: var(--white); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
+  background: var(--navy); color: var(--white); font-weight: 700; padding: 14px 20px; border-radius: 0; min-height: 48px;
+  transition: transform .12s ease, opacity .12s ease, background .12s; }
+.btn:active { transform: scale(.98); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn--blue { background: var(--blue); color: var(--navy); }
+.btn--teal { background: var(--teal); color: var(--navy); }
+.btn--ghost { background: transparent; color: var(--navy); box-shadow: inset 0 0 0 2px var(--navy); }
+.btn--danger { background: var(--danger); }
+.btn--block { width: 100%; }
+
+.field { display: block; margin: 0 0 16px; }
+.field > span { display: block; font-weight: 700; color: var(--navy); margin-bottom: 6px; font-size: 14px; }
+.field small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.input, .select, .textarea { width: 100%; border: 2px solid var(--line); background: var(--white); color: var(--ink);
+  padding: 12px 14px; font-size: 16px; border-radius: 0; outline: none; }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--blue); }
+.textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
+
+.callout { background: var(--pale); color: var(--navy); padding: 16px; border-radius: var(--r); font-size: 14px; line-height: 1.5; }
+.callout--outline { background: var(--white); border: 2px solid var(--navy); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
+  background: var(--navy); color: var(--white); padding: 12px 18px; font-weight: 600; z-index: 999; transition: all .25s; max-width: 90vw; text-align: center; }
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.brand-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+.brand-dot.am { background: var(--am); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+.rise { animation: rise .5s ease both; }
+.demo-badge { position: fixed; top: 10px; right: 10px; z-index: 1000; background: var(--am); color: var(--navy);
+  font-weight: 700; font-size: 12px; padding: 4px 10px; letter-spacing: .08em; }

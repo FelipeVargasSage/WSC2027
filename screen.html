@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tales from the Field - Screen</title>
+<link rel="icon" href="assets/img/sage-s.svg">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  html, body { height: 100%; background: var(--navy-deep); overflow: hidden; }
+  #fit { position: fixed; inset: 0; overflow: hidden; }
+  #stage { width: 1920px; height: 1080px; position: relative; overflow: hidden; color: var(--white);
+    background: radial-gradient(1200px 800px at 75% 55%, #0B2A86 0%, var(--navy) 55%, var(--navy-deep) 100%); transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+  #stage h1, #stage h2, #stage h3 { color: var(--white); }
+  .top { position: absolute; left: 72px; right: 72px; top: 48px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+  .top img { height: 46px; }
+  .top .ev { font-family: var(--font-display); font-weight: 500; font-size: 24px; color: var(--pale); margin-left: 24px; padding-left: 24px; border-left: 2px solid rgba(217,238,255,.3); }
+  .top .left { display: flex; align-items: center; }
+  .chip { font-family: var(--font-display); font-weight: 500; font-size: 22px; color: var(--navy); background: var(--teal); padding: 6px 18px; }
+  .chip.blue { background: var(--blue); }
+  #globeWrap { position: absolute; transition: all 1.2s cubic-bezier(.6,.05,.2,1); z-index: 1; }
+  #globe { width: 100%; height: 100%; display: block; }
+  .g-full #globeWrap { left: 760px; top: 60px; width: 1160px; height: 1020px; opacity: 1; }
+  .g-center #globeWrap { left: 260px; top: 40px; width: 1400px; height: 1040px; opacity: 1; }
+  .g-corner #globeWrap { left: 1500px; top: 700px; width: 420px; height: 380px; opacity: .9; }
+  .g-off #globeWrap { left: 1500px; top: 700px; width: 420px; height: 380px; opacity: 0; pointer-events: none; }
+  #who { position: absolute; z-index: 4; left: 0; top: 0; pointer-events: none; transition: opacity .5s; opacity: 0; }
+  #who.on { opacity: 1; }
+  #who .card { background: rgba(0,16,63,.82); border-left: 6px solid var(--teal); padding: 14px 22px 16px; backdrop-filter: blur(6px); transform: translate(28px, -50%); white-space: nowrap; }
+  #who .n { font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 1.05; }
+  #who .p { font-size: 22px; color: var(--pale); margin-top: 4px; }
+  #who .new { font-family: var(--font-display); font-size: 16px; color: var(--navy); background: var(--teal); display: inline-block; padding: 2px 10px; margin-bottom: 8px; letter-spacing: .06em; }
+  #main { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  #main .rise { animation: none; }
+  #main.enter .rise { animation: rise .7s ease both; }
+  #main.enter .rise:nth-child(2) { animation-delay: .08s } .enter .rise:nth-child(3) { animation-delay: .16s } .enter .rise:nth-child(4) { animation-delay: .24s }
+
+  /* welcome */
+  .wel { position: absolute; left: 72px; top: 190px; width: 700px; }
+  .kicker { font-family: var(--font-display); font-weight: 500; font-size: 28px; color: var(--teal); letter-spacing: .02em; }
+  .big { font-family: var(--font-display); font-weight: 700; font-size: 112px; line-height: .98; margin: 18px 0 26px; }
+  .lead { font-size: 30px; line-height: 1.35; color: var(--pale); }
+  .qrbox { display: flex; gap: 28px; align-items: center; margin-top: 44px; }
+  .qr { width: 250px; height: 250px; background: #fff; padding: 12px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qrtxt b { display: block; font-family: var(--font-display); font-size: 40px; }
+  .qrtxt span { font-size: 22px; color: var(--pale); word-break: break-all; }
+  .stats { position: absolute; left: 72px; bottom: 64px; display: flex; gap: 56px; }
+  .stat b { display: block; font-family: var(--font-display); font-weight: 700; font-size: 84px; line-height: 1; color: var(--teal); }
+  .stat span { font-size: 22px; color: var(--pale); }
+
+  /* steps */
+  .steps { position: absolute; left: 72px; right: 72px; top: 330px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .step { background: rgba(217,238,255,.07); border-top: 6px solid var(--blue); padding: 36px 34px 40px; min-height: 360px; }
+  .step .num { font-family: var(--font-display); font-weight: 700; font-size: 88px; line-height: 1; color: var(--blue); }
+  .step h3 { font-size: 40px; margin: 18px 0 14px; }
+  .step p { font-size: 25px; line-height: 1.4; color: var(--pale); margin: 0; }
+  .ttl { position: absolute; left: 72px; top: 160px; font-family: var(--font-display); font-weight: 700; font-size: 84px; line-height: 1.02; }
+  .sub { position: absolute; left: 72px; top: 262px; font-size: 28px; color: var(--pale); }
+  .footnote { position: absolute; left: 72px; bottom: 60px; }
+
+  /* tables grid */
+  .tgrid { position: absolute; left: 72px; top: 360px; width: 1180px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .tile { background: rgba(217,238,255,.07); padding: 20px 22px 22px; min-height: 170px; position: relative; border-left: 6px solid rgba(217,238,255,.2); transition: all .4s; }
+  .tile.sage { border-left-color: var(--blue); } .tile.am { border-left-color: var(--am); }
+  .tile .tn { font-family: var(--font-display); font-weight: 700; font-size: 22px; color: var(--pale); }
+  .tile .cs { font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1.15; margin-top: 6px; min-height: 56px; }
+  .tile .ld { font-size: 18px; color: var(--pale); margin-top: 8px; }
+  .tile .wait { color: rgba(217,238,255,.45); font-size: 20px; margin-top: 10px; }
+  .dots { display: flex; gap: 6px; margin-top: 10px; }
+  .dots i { width: 22px; height: 8px; background: rgba(217,238,255,.18); }
+  .dots i.on { background: var(--teal); }
+  .tile .done { position: absolute; right: 14px; top: 14px; background: var(--teal); color: var(--navy); font-weight: 700; font-size: 14px; padding: 3px 8px; }
+  .side { position: absolute; left: 1310px; right: 72px; top: 360px; }
+  .bal { margin-bottom: 26px; }
+  .bal .nm { font-family: var(--font-display); font-size: 26px; display: flex; justify-content: space-between; gap: 12px; }
+  .bar { height: 16px; background: rgba(217,238,255,.12); margin-top: 8px; position: relative; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--blue); transition: width .8s ease; }
+  .bar.am > i { background: var(--am); }
+  .timer { position: absolute; right: 72px; top: 150px; text-align: right; }
+  .timer b { font-family: var(--font-display); font-weight: 700; font-size: 150px; line-height: 1; color: var(--white); letter-spacing: -.02em; }
+  .timer b.late { color: var(--am); animation: pulse 1s infinite; }
+  .timer span { display: block; font-size: 24px; color: var(--pale); }
+  .feed { position: absolute; left: 1310px; right: 72px; top: 360px; bottom: 60px; }
+  .feed .fcard { background: var(--white); color: var(--navy); padding: 24px 26px 26px; margin-bottom: 18px; animation: rise .6s ease both; }
+  .feed .fcard .fl { font-family: var(--font-display); font-weight: 500; font-size: 18px; color: var(--muted); }
+  .feed .fcard .fq { font-family: var(--font-display); font-weight: 500; font-size: 28px; line-height: 1.25; margin-top: 8px; }
+
+  /* results */
+  .rhead { position: absolute; left: 72px; right: 72px; top: 140px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .rhead h2 { font-size: 64px; line-height: 1.02; max-width: 1200px; }
+  .rhead .meta { font-size: 22px; color: var(--pale); text-align: right; }
+  .qgrid { position: absolute; left: 72px; top: 330px; width: 1100px; bottom: 56px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 16px; }
+  .qc { background: var(--white); color: var(--ink); padding: 18px 22px 20px; }
+  .qc.wide { grid-column: span 2; }
+  .qc .ql { font-family: var(--font-display); font-weight: 700; font-size: 22px; color: var(--navy); }
+  .qc .qs { font-size: 19.5px; line-height: 1.42; margin-top: 6px; color: #1a2540; }
+  .themes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .themes span { background: var(--pale); color: var(--navy); font-size: 14px; font-weight: 600; padding: 4px 10px; }
+  .themes span b { color: var(--blue); margin-left: 6px; }
+  .charts { position: absolute; left: 1210px; right: 72px; top: 330px; bottom: 56px; }
+  .chart h3 { font-size: 26px; margin-bottom: 14px; }
+  .srow { display: grid; grid-template-columns: 250px 1fr 54px; align-items: center; gap: 12px; margin-bottom: 11px; font-size: 18px; color: var(--pale); }
+  .srow .bar { height: 22px; margin: 0; }
+  .srow b { font-family: var(--font-display); font-size: 24px; color: var(--white); text-align: right; }
+  .coding { position: absolute; left: 72px; top: 330px; width: 1100px; font-family: var(--font-display); font-size: 34px; color: var(--pale); }
+  .coding i { display: inline-block; width: 14px; height: 14px; background: var(--teal); margin-left: 8px; animation: pulse 1s infinite; }
+
+  /* vote */
+  .vcols { position: absolute; left: 72px; right: 72px; top: 330px; display: grid; gap: 30px; }
+  .vcol h3 { font-size: 30px; margin-bottom: 16px; }
+  .vrow { background: rgba(217,238,255,.07); padding: 14px 18px; margin-bottom: 12px; position: relative; overflow: hidden; }
+  .vrow .fillv { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(52,138,247,.35); transition: width .8s ease; }
+  .vrow.am .fillv { background: rgba(253,190,22,.5); }
+  .vrow .vt { position: relative; display: flex; justify-content: space-between; gap: 16px; font-size: 21px; line-height: 1.3; }
+  .vrow .vt b { font-family: var(--font-display); font-size: 30px; color: var(--white); }
+  .vrow.vtop { outline: 3px solid var(--teal); }
+
+  /* reveal */
+  .rv { position: absolute; left: 72px; right: 72px; top: 330px; bottom: 56px; display: grid; grid-template-columns: 640px 1fr; gap: 48px; }
+  .rv .you { background: rgba(217,238,255,.07); padding: 28px 30px; }
+  .rv .you h3 { font-size: 30px; margin-bottom: 14px; color: var(--teal); }
+  .rv .you p { font-size: 23px; line-height: 1.45; color: var(--pale); margin: 0 0 14px; }
+  .rv .real { background: var(--white); color: var(--ink); padding: 30px 36px; }
+  #stage .rv .real h3 { color: var(--navy); font-size: 38px; margin-bottom: 20px; }
+  .rv ol { margin: 0; padding: 0; list-style: none; counter-reset: p; }
+  .rv ol li { counter-increment: p; position: relative; padding-left: 58px; font-size: 25px; line-height: 1.4; margin-bottom: 16px; }
+  .rv ol li::before { content: counter(p); position: absolute; left: 0; top: -4px; font-family: var(--font-display); font-weight: 700; font-size: 34px; color: var(--blue); }
+  .rv .res { background: var(--teal); color: var(--navy); font-family: var(--font-display); font-weight: 500; font-size: 28px; line-height: 1.3; padding: 18px 22px; margin-top: 20px; }
+  .rv .adv { font-family: var(--font-display); font-size: 25px; color: var(--navy); margin-top: 16px; line-height: 1.35; }
+  .rv .own { font-size: 16px; color: var(--muted); margin-top: 10px; }
+
+  .empty { position: absolute; left: 72px; top: 360px; font-family: var(--font-display); font-size: 36px; color: var(--pale); }
+</style>
+</head>
+<body>
+<div id="fit"><div id="stage" class="g-full">
+  <div class="top">
+    <div class="left"><img src="assets/img/sage-logo-white.svg" alt="Sage"><span class="ev" id="evname"></span></div>
+    <div id="topRight"></div>
+  </div>
+  <div id="globeWrap"><canvas id="globe"></canvas></div>
+  <div id="who"><div class="card"><div class="new hidden" id="whoNew">JUST JOINED</div><div class="n" id="whoN"></div><div class="p" id="whoP"></div></div></div>
+  <div id="main"></div>
+</div></div>
+<script src="assets/vendor/d3.min.js"></script>
+<script src="assets/vendor/topojson-client.min.js"></script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/data/countries.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/globe.js"></script>
+<script>
+const { $, esc, FIELDS, SCALES, isDemo, rpc, DemoBus, aggregates, activeCases, caseById, filledCount, fieldText, fmtClock, qrSvg } = WSC;
+$("#evname").textContent = WSC.C.EVENT_SUB;
+if (isDemo) document.body.insertAdjacentHTML("beforeend", '<div class="demo-badge" style="top:auto;bottom:10px">DEMO</div>');
+
+// scale the 1920x1080 stage to the window
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); const st = $("#stage"); st.style.transform = `scale(${s})`; st.style.left = (innerWidth - 1920 * s) / 2 + "px"; st.style.top = (innerHeight - 1080 * s) / 2 + "px"; }
+addEventListener("resize", fit); fit();
+
+const joinUrl = new URL(".", location.href).href.replace(/screen\.html.*$/, "");
+const JOIN = isDemo ? WSC.C.BASE_URL : joinUrl;
+
+let snap = null, skew = 0, lastPhase = null, lastHtml = "", feedIdx = 0, rotIdx = 0, rotAt = 0;
+const globe = Globe($("#globe"), { onFocus: showWho });
+
+function queueFast() { return false; }
+function showWho(p, isNew) {
+  const w = $("#who");
+  if (!p || !["welcome", "instructions", "close"].includes(snap?.state?.phase)) { w.classList.remove("on"); return; }
+  $("#whoN").textContent = p.n; $("#whoP").textContent = [p.city, p.country].filter(Boolean).join(", ");
+  $("#whoNew").classList.toggle("hidden", !isNew);
+  w.classList.remove("on");
+  setTimeout(() => { if (globe.focus === p) w.classList.add("on"); }, queueFast() ? 1200 : 2200);
+}
+// keep the label pinned to the dot
+(function pin() {
+  const p = globe.focus, w = $("#who");
+  if (p) { const g = $("#globeWrap"); const xy = globe.project(p);
+    if (xy) { w.style.left = (g.offsetLeft + xy[0]) + "px"; w.style.top = (g.offsetTop + xy[1]) + "px"; } }
+  requestAnimationFrame(pin);
+})();
+
+function countries(s) { return new Set(s.people.map((p) => p.country).filter(Boolean)).size; }
+function caseShort(c) { return c ? c.title : ""; }
+function brandCls(c) { return c && c.brand === "AM" ? "am" : "sage"; }
+
+/* ---------- phase views ---------- */
+const V = {
+  welcome(s) {
+    return `<div class="wel">
+      <div class="kicker rise">Sales case workshop</div>
+      <div class="big rise">Tales from the <span class="hl">Field</span></div>
+      <div class="lead rise">Real deals. Real obstacles. Your table decides what happens next.</div>
+      <div class="qrbox rise"><div class="qr">${qrSvg(JOIN)}</div>
+        <div class="qrtxt"><b>Scan to check in</b><span>${esc(JOIN.replace(/^https?:\/\//, ""))}</span></div></div>
+    </div>
+    <div class="stats"><div class="stat"><b>${s.people.length}</b><span>people here</span></div>
+      <div class="stat"><b>${countries(s)}</b><span>countries</span></div></div>`;
+  },
+  instructions(s) {
+    return `<div class="ttl rise">How it <span class="hl">works</span></div>
+    <div class="sub rise">Two case cards are on your table. Keep them face down until we say so.</div>
+    <div class="steps">
+      <div class="step rise"><div class="num">1</div><h3>Pick one case</h3><p>Flip both cards, read them together and choose the case your table wants to crack.</p></div>
+      <div class="step rise"><div class="num">2</div><h3>Name a leader</h3><p>One person scans the small leader card. They write your table's strategy on their phone.</p></div>
+      <div class="step rise"><div class="num">3</div><h3>Everyone scans</h3><p>Scan the chosen case card to see more detail, then rate the strategy in a 30-second scorecard.</p></div>
+    </div>
+    <div class="footnote"><span class="tag tag--teal" style="font-size:26px">Not checked in yet? Scan the QR at the top right</span></div>`;
+  },
+  scan(s) {
+    return `<div class="ttl rise">Flip your <span class="hl">cards</span></div>
+    <div class="sub rise">Choose one case. Leader: scan the leader card. Everyone else: scan the chosen case card.</div>
+    ${tablesGrid(s, false)}${balance(s)}`;
+  },
+  work(s) {
+    const done = s.tables.filter((t) => t.submitted).length;
+    return `<div class="ttl rise">Build your <span class="hl">strategy</span></div>
+    <div class="sub rise">${done} of ${s.tables.filter((t) => t.chosen).length} tables submitted - ${s.ratings.length} scorecards in</div>
+    <div class="timer" id="timer"></div>
+    ${tablesGrid(s, true, 3)}${feed(s)}`;
+  },
+  results(s) {
+    const act = activeCases(s);
+    if (!act.length) return `<div class="ttl">Results</div><div class="empty">No answers yet.</div>`;
+    const id = pickCase(s, act, s.state.results_case);
+    const c = caseById(s, id), ag = aggregates(s, id), coded = s.state.coded?.cases?.[id];
+    const brand = brandCls(c);
+    let left;
+    if (!coded) {
+      left = `<div class="coding">Answers are in. Coding them live<i></i>
+        <div style="font-size:22px;margin-top:18px;font-family:var(--font-body)">${ag.tables.filter((t) => filledCount(t.r)).length} tables - ${ag.ratings.length} scorecards</div></div>`;
+    } else {
+      left = `<div class="qgrid">` + FIELDS.map((f, i) => {
+        const q = coded.fields?.[f.key] || {};
+        const th = (q.themes || []).slice(0, 4).map((t) => `<span>${esc(t.label)}${t.count ? `<b>${t.count}</b>` : ""}</span>`).join("");
+        return `<div class="qc rise ${i === 0 ? "wide" : ""}"><div class="ql">${esc(f.label)}</div><div class="qs">${esc(q.summary || "")}</div>${th ? `<div class="themes">${th}</div>` : ""}</div>`;
+      }).join("") + `</div>`;
+    }
+    const sc = ag.scales.map((x) => `<div class="srow"><span>${esc(x.short)}</span><div class="bar ${brand}"><i style="width:${x.avg ? x.avg * 10 : 0}%"></i></div><b>${x.avg ? x.avg.toFixed(1) : "-"}</b></div>`).join("");
+    const maxR = Math.max(1, ...ag.resources.map((r) => r[1]));
+    const rs = ag.resources.slice(0, 6).map(([k, v]) => `<div class="srow"><span>${esc(k)}</span><div class="bar ${brand}"><i style="width:${v / maxR * 100}%"></i></div><b>${v}</b></div>`).join("");
+    return `<div class="rhead"><div><span class="tag ${brand === "am" ? "tag--am" : ""}" style="font-size:22px">${esc(c.brand === "AM" ? "Adam Matthew" : "Sage")} case</span>
+        <h2 style="margin-top:14px">${esc(c.title)}</h2></div>
+        <div class="meta">${ag.tables.length} tables - ${ag.ratings.length} scorecards${coded?.headline ? `<br><span style="color:var(--teal)">${esc(coded.headline)}</span>` : ""}</div></div>
+      ${left}
+      <div class="charts"><div class="chart"><h3>How important is it? (1-10)</h3>${sc}</div>
+      ${rs ? `<div class="chart" style="margin-top:30px"><h3>Resources to activate</h3>${rs}</div>` : ""}</div>`;
+  },
+  vote(s) {
+    const act = activeCases(s);
+    const cols = act.map((c) => {
+      const ag = aggregates(s, c.id);
+      const rows = ag.tables.filter((t) => (t.r?.bold_move || "").trim()).map((t) => ({ t: t.t, move: t.r.bold_move, n: (s.votes.find((v) => v.t === t.t)?.n) || 0 }))
+        .sort((a, b) => b.n - a.n);
+      const max = Math.max(1, ...rows.map((r) => r.n));
+      return `<div class="vcol"><h3>${esc(c.title)}</h3>` + rows.map((r, i) => `<div class="vrow ${brandCls(c)} ${i === 0 && r.n ? "vtop" : ""}">
+        <div class="fillv" style="width:${r.n / max * 100}%"></div>
+        <div class="vt"><span>Table ${r.t}: ${esc(r.move.length > 120 ? r.move.slice(0, 118) + "..." : r.move)}</span><b>${r.n}</b></div></div>`).join("") + `</div>`;
+    }).join("");
+    return `<div class="ttl rise">Vote the boldest <span class="hl">move</span></div>
+      <div class="sub rise">On your phone: pick the best idea from another table. ${s.votes.reduce((a, v) => a + v.n, 0)} votes so far.</div>
+      <div class="vcols" style="grid-template-columns:repeat(${Math.max(1, act.length)},1fr)">${cols}</div>`;
+  },
+  reveal(s) {
+    const act = activeCases(s); const all = act.length ? act : s.cases.filter((c) => !c.pending);
+    const id = pickCase(s, all, s.state.reveal_case);
+    const c = caseById(s, id); const rv = (s.reveal || []).find((r) => r.case === id);
+    if (!c || !rv) return `<div class="ttl">What really <span class="hl">happened</span></div><div class="empty">Waiting for the facilitator.</div>`;
+    const coded = s.state.coded?.cases?.[id];
+    const ag = aggregates(s, id);
+    const topVote = ag.tables.map((t) => ({ t, n: (s.votes.find((v) => v.t === t.t)?.n) || 0 })).sort((a, b) => b.n - a.n)[0];
+    return `<div class="rhead"><div><span class="tag ${brandCls(c) === "am" ? "tag--am" : ""}" style="font-size:22px">What really happened</span>
+      <h2 style="margin-top:14px">${esc(c.title)}</h2></div></div>
+      <div class="rv">
+        <div class="you rise"><h3>What you proposed</h3>
+          ${coded ? `<p><b style="color:#fff">The real problem:</b> ${esc(coded.fields?.real_problem?.summary || "")}</p><p><b style="color:#fff">Bold moves:</b> ${esc(coded.fields?.bold_move?.summary || "")}</p>` : `<p>${ag.tables.length} tables worked on this case.</p>`}
+          ${topVote && topVote.n ? `<p style="margin-top:20px"><span class="tag tag--teal" style="font-size:18px">Most voted</span><br><span style="font-size:22px;color:#fff">Table ${topVote.t.t}: ${esc(topVote.t.r?.bold_move || "")}</span></p>` : ""}
+        </div>
+        <div class="real rise"><h3>In real life</h3>
+          <ol>${(rv.points || []).map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+          ${rv.result ? `<div class="res">${esc(rv.result)}</div>` : ""}
+          ${rv.advice ? `<div class="adv">"${esc(rv.advice)}"</div>` : ""}
+          ${rv.owner ? `<div class="own">Case shared by ${esc(rv.owner)}</div>` : ""}
+        </div>
+      </div>`;
+  },
+  close(s) {
+    const ideas = s.tables.reduce((a, t) => a + filledCount(t.r), 0);
+    return `<div class="wel">
+      <div class="kicker rise">${esc(WSC.C.EVENT_SUB)}</div>
+      <div class="big rise">Thank <span class="hl">you</span></div>
+      <div class="lead rise">Every deal has a story. Thanks for writing the next chapter with us.</div>
+    </div>
+    <div class="stats"><div class="stat"><b>${s.people.length}</b><span>people</span></div>
+      <div class="stat"><b>${countries(s)}</b><span>countries</span></div>
+      <div class="stat"><b>${ideas}</b><span>ideas shared</span></div></div>`;
+  }
+};
+function pickCase(s, list, wanted) {
+  if (wanted && list.find((c) => c.id === wanted)) return wanted;
+  if (Date.now() - rotAt > 22000) { rotIdx++; rotAt = Date.now(); }
+  return list[rotIdx % list.length].id;
+}
+function tablesGrid(s, progress) {
+  return `<div class="tgrid">` + s.tables.map((t) => {
+    const c = caseById(s, t.chosen); const n = filledCount(t.r);
+    return `<div class="tile ${c ? brandCls(c) : ""}">${t.submitted ? '<span class="done">DONE</span>' : ""}
+      <div class="tn">Table ${t.t}${t.members ? ` - ${t.members} people` : ""}</div>
+      ${c ? `<div class="cs">${esc(caseShort(c))}</div><div class="ld">${t.leader ? "Leader: " + esc(t.leader) : "No leader yet"}</div>` : `<div class="wait">Choosing...</div>`}
+      ${progress && c ? `<div class="dots">${FIELDS.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>` : ""}</div>`;
+  }).join("") + `</div>`;
+}
+function balance(s) {
+  const mx = s.state.max_per_case || 4;
+  return `<div class="side"><h3 style="font-size:30px;margin-bottom:20px">Cases chosen</h3>` + s.cases.filter((c) => !c.pending).map((c) => {
+    const n = s.tables.filter((t) => t.chosen === c.id).length;
+    return `<div class="bal"><div class="nm"><span>${esc(c.title)}</span><span>${n}/${mx}</span></div><div class="bar ${brandCls(c)}"><i style="width:${n / mx * 100}%"></i></div></div>`;
+  }).join("") + `</div>`;
+}
+function feed(s) {
+  const items = [];
+  s.tables.forEach((t) => { const c = caseById(s, t.chosen); if (!c) return;
+    FIELDS.forEach((f) => { const tx = fieldText(t.r, f.key); if (tx.trim() && f.key !== "resources") items.push({ t: t.t, c, f, tx }); }); });
+  if (!items.length) return `<div class="feed"><div class="fcard"><div class="fl">Live answers</div><div class="fq">Ideas will appear here as tables write them.</div></div></div>`;
+  const pick = [0, 1, 2].map((i) => items[(feedIdx + i) % items.length]).filter((x, i, a) => a.indexOf(x) === i);
+  return `<div class="feed">` + pick.map((x) => `<div class="fcard" style="border-left:8px solid ${x.c.brand === "AM" ? "var(--am)" : "var(--blue)"}">
+    <div class="fl">Table ${x.t} - ${esc(x.f.label)}</div><div class="fq">${esc(x.tx.length > 170 ? x.tx.slice(0, 168) + "..." : x.tx)}</div></div>`).join("") + `</div>`;
+}
+setInterval(() => { feedIdx += 1; if (snap?.state?.phase === "work") render(true); }, 7000);
+
+const GLOBE_MODE = { welcome: "g-full", instructions: "g-corner", scan: "g-off", work: "g-off", results: "g-off", vote: "g-off", reveal: "g-off", close: "g-center" };
+function render(force) {
+  if (!snap) return;
+  const ph = snap.state.phase;
+  const st = $("#stage");
+  st.className = GLOBE_MODE[ph] || "g-off";
+  $("#topRight").innerHTML = ["welcome", "close"].includes(ph) ? "" :
+    (["instructions", "scan"].includes(ph) ? `<div style="display:flex;gap:14px;align-items:center"><span style="font-size:18px;color:var(--pale)">Check in</span><div style="width:96px;height:96px;background:#fff;padding:5px">${qrSvg(JOIN)}</div></div>` :
+    `<span class="chip">${esc((WSC.PHASES.find((p) => p.key === ph) || {}).en || "")}</span>`);
+  const html = (V[ph] || V.welcome)(snap);
+  const main = $("#main");
+  if (ph !== lastPhase) { main.classList.add("enter"); setTimeout(() => main.classList.remove("enter"), 1200); lastPhase = ph; }
+  if (html !== lastHtml || force) { main.innerHTML = html; lastHtml = html; tick(); }
+}
+function tick() {
+  const el = $("#timer"); if (!el || !snap) return;
+  const end = snap.state.timer_end ? new Date(snap.state.timer_end).getTime() : null;
+  if (!end) { el.innerHTML = ""; return; }
+  const left = end - (Date.now() + skew);
+  el.innerHTML = `<b class="${left < 60000 ? "late" : ""}">${fmtClock(left)}</b><span>${left > 0 ? "time left" : "time's up"}</span>`;
+}
+setInterval(tick, 500);
+
+function apply(s) {
+  snap = s; skew = s.now ? new Date(s.now).getTime() - Date.now() : 0;
+  globe.setPeople(s.people || []);
+  render();
+}
+
+if (isDemo) {
+  DemoBus.listen((m) => { if (m.type === "snap") apply(m.snap); });
+  if (!snap) $("#main").innerHTML = `<div class="empty">Open the moderator in demo mode to start the simulation.</div>`;
+} else {
+  async function poll() {
+    try { apply(await rpc("screen_snapshot")); } catch (e) { console.warn(e); }
+    setTimeout(poll, 2500);
+  }
+  poll();
+}
+</script>
+</body>
+</html>
