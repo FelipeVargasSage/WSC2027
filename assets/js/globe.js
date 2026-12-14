@@ -4,7 +4,7 @@
   const TAU = Math.PI * 2;
   function Globe(canvas, opts = {}) {
     const ctx = canvas.getContext("2d");
-    const o = Object.assign({ onFocus: () => {}, zoom: 2.4, hold: 4200, holdNew: 5200, travel: 2300 }, opts);
+    const o = Object.assign({ onFocus: () => {}, zoom: 2.2, hold: 7000, holdNew: 8000, travel: 4200 }, opts);
     let W = 0, H = 0, R = 0, dpr = 1;
     let world = null, countries = null, byName = new Map(), borders = null;
     let people = [], known = new Set(), queue = [], rr = 0;
@@ -40,9 +40,9 @@
     let travel = o.travel;
     function startTravel(p, isNew) {
       const rush = queue.length > 1; // many arrivals at once: move faster
-      travel = rush ? 1300 : o.travel;
+      travel = rush ? 3000 : o.travel;
       focus = p; from = { rot: rot.slice(), k }; to = { rot: [-p.lng, -p.lat * 0.85], k: o.zoom };
-      t0 = performance.now(); holdUntil = t0 + travel + (rush ? 1500 : (isNew ? o.holdNew : o.hold)); idle = false;
+      t0 = performance.now(); holdUntil = t0 + travel + (rush ? 3500 : (isNew ? o.holdNew : o.hold)); idle = false;
       o.onFocus(p, isNew);
     }
     function next(now) {
@@ -52,18 +52,18 @@
       if (people.length) { rr = (rr + 1) % people.length; startTravel(people[rr], false); return; }
       idle = true; focus = null; o.onFocus(null, false);
     }
-    const ease = d3.easeCubicInOut;
+    const ease = d3.easeSinInOut;
     function step(now) {
       if (from && to) {
         const raw = Math.min(1, (now - t0) / travel), e = ease(raw);
         const ip = d3.geoInterpolate([-from.rot[0], -from.rot[1]], [-to.rot[0], -to.rot[1]]);
         const c = ip(e); rot = [-c[0], -c[1]];
         const dist = d3.geoDistance([-from.rot[0], -from.rot[1]], [-to.rot[0], -to.rot[1]]);
-        const dip = Math.min(1, dist / 1.2) * (Math.max(from.k, to.k) - 1) * 0.9;
+        const dip = Math.min(1, dist / 1.4) * (Math.max(from.k, to.k) - 1) * 0.75;
         k = from.k + (to.k - from.k) * e - Math.sin(Math.PI * e) * dip;
         k = Math.max(0.7, k);
         if (raw >= 1) { from = null; }
-      } else if (idle) { rot[0] += 0.06; k += (1 - k) * 0.02; }
+      } else if (idle) { rot[0] += 0.025; k += (1 - k) * 0.01; }
       next(now);
     }
 
@@ -106,15 +106,15 @@
         const born = p._born ? Math.max(0, (now - p._born) / 1000) : 9;
         const isF = focus === p;
         const base = isF ? 7 : 4.2;
-        const pulse = isF ? 1 + 0.35 * Math.sin(now / 260) : 1;
+        const pulse = isF ? 1 + 0.25 * Math.sin(now / 650) : 1;
         const r = Math.max(0.5, base * pulse * (born < 0.6 ? born / 0.6 : 1));
         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.2);
         g.addColorStop(0, "rgba(8,201,196,0.95)"); g.addColorStop(0.25, "rgba(8,201,196,0.45)"); g.addColorStop(1, "rgba(8,201,196,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.2, 0, TAU); ctx.fill();
         ctx.fillStyle = "#E9FFFE"; ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, TAU); ctx.fill();
-        if (born < 2.5) { // arrival ring
-          ctx.strokeStyle = `rgba(8,201,196,${1 - born / 2.5})`; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(x, y, 6 + born * 26, 0, TAU); ctx.stroke();
+        if (born < 4) { // arrival ring
+          ctx.strokeStyle = `rgba(8,201,196,${1 - born / 4})`; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, 6 + born * 16, 0, TAU); ctx.stroke();
         }
       }
       requestAnimationFrame(draw);

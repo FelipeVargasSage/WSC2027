@@ -11,7 +11,7 @@
 <style>
   body { background: #F3F8FF; min-height: 100vh; }
   header { background: var(--navy); color: var(--white); padding: 14px 18px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  header img { height: 22px; display: block; }
+  header img { height: 24px; display: block; }
   header .t { font-family: var(--font-display); font-weight: 500; font-size: 15px; color: var(--pale); }
   header .lang { background: transparent; color: var(--white); border: 2px solid rgba(255,255,255,.4); padding: 4px 10px; font-weight: 700; font-size: 12px; }
   main { padding: 16px 16px 60px; max-width: 620px; margin: 0 auto; }
@@ -52,7 +52,7 @@
 </style>
 </head>
 <body>
-<header><div style="display:flex;align-items:center;gap:12px"><img src="assets/img/sage-logo-white.svg" alt="Sage"><span class="t" id="ht"></span></div><button class="lang" id="lang">EN</button></header>
+<header><div style="display:flex;align-items:center;gap:12px"><img src="assets/img/sage-am-white.svg" alt="Sage and AM"><span class="t" id="ht"></span></div><button class="lang" id="lang">EN</button></header>
 <main id="app"></main>
 
 <script src="assets/vendor/supabase.js"></script>
@@ -182,7 +182,7 @@ function render(force) {
   const skel = JSON.stringify([st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
   if (force || skel !== lastSkel) {
     lastSkel = skel; lastKpi = ""; lastTab = "";
-    $("#ht").textContent = t("title") + (isDemo ? " - " + t("demoOn") : "");
+    $("#ht").textContent = isDemo ? "Demo" : t("title");
     const ci = PHASES.findIndex((p) => p.key === st.phase);
     app.innerHTML = `
     ${isDemo ? `<div class="box" style="border-top-color:var(--am)"><h2>${t("demoOn")}</h2><div class="row">

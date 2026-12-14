@@ -13,18 +13,18 @@
     background: radial-gradient(1200px 800px at 75% 55%, #0B2A86 0%, var(--navy) 55%, var(--navy-deep) 100%); transform-origin: 0 0; position: absolute; left: 0; top: 0; }
   #stage h1, #stage h2, #stage h3 { color: var(--white); }
   .top { position: absolute; left: 72px; right: 72px; top: 48px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
-  .top img { height: 46px; }
+  .top img { height: 50px; }
   .top .ev { font-family: var(--font-display); font-weight: 500; font-size: 24px; color: var(--pale); margin-left: 24px; padding-left: 24px; border-left: 2px solid rgba(217,238,255,.3); }
   .top .left { display: flex; align-items: center; }
   .chip { font-family: var(--font-display); font-weight: 500; font-size: 22px; color: var(--navy); background: var(--teal); padding: 6px 18px; }
   .chip.blue { background: var(--blue); }
-  #globeWrap { position: absolute; transition: all 1.2s cubic-bezier(.6,.05,.2,1); z-index: 1; }
+  #globeWrap { position: absolute; transition: all 2s cubic-bezier(.45,.05,.25,1); z-index: 1; }
   #globe { width: 100%; height: 100%; display: block; }
   .g-full #globeWrap { left: 760px; top: 60px; width: 1160px; height: 1020px; opacity: 1; }
   .g-center #globeWrap { left: 260px; top: 40px; width: 1400px; height: 1040px; opacity: 1; }
   .g-corner #globeWrap { left: 1500px; top: 700px; width: 420px; height: 380px; opacity: .9; }
   .g-off #globeWrap { left: 1500px; top: 700px; width: 420px; height: 380px; opacity: 0; pointer-events: none; }
-  #who { position: absolute; z-index: 4; left: 0; top: 0; pointer-events: none; transition: opacity .5s; opacity: 0; }
+  #who { position: absolute; z-index: 4; left: 0; top: 0; pointer-events: none; transition: opacity 1.1s ease; opacity: 0; }
   #who.on { opacity: 1; }
   #who .card { background: rgba(0,16,63,.82); border-left: 6px solid var(--teal); padding: 14px 22px 16px; backdrop-filter: blur(6px); transform: translate(28px, -50%); white-space: nowrap; }
   #who .n { font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 1.05; }
@@ -136,7 +136,7 @@
 <body>
 <div id="fit"><div id="stage" class="g-full">
   <div class="top">
-    <div class="left"><img src="assets/img/sage-logo-white.svg" alt="Sage"><span class="ev" id="evname"></span></div>
+    <div class="left"><img src="assets/img/sage-am-white.svg" alt="Sage and AM"><span class="ev" id="evname"></span></div>
     <div id="topRight"></div>
   </div>
   <div id="globeWrap"><canvas id="globe"></canvas></div>
@@ -173,7 +173,7 @@ function showWho(p, isNew) {
   $("#whoN").textContent = p.n; $("#whoP").textContent = [p.city, p.country].filter(Boolean).join(", ");
   $("#whoNew").classList.toggle("hidden", !isNew);
   w.classList.remove("on");
-  setTimeout(() => { if (globe.focus === p) w.classList.add("on"); }, queueFast() ? 1200 : 2200);
+  setTimeout(() => { if (globe.focus === p) w.classList.add("on"); }, 3600);
 }
 // keep the label pinned to the dot
 (function pin() {

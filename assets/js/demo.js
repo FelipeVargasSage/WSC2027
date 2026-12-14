@@ -165,7 +165,7 @@
       if (codeAt && now >= codeAt) { state.coded = CODED; state.coded_at = new Date().toISOString(); codeAt = null; }
       // registrations
       const tw = elapsed("welcome"), ti = elapsed("instructions");
-      let nReg = tw < 0 ? 0 : Math.floor(tw / 1500) + 1;
+      let nReg = tw < 0 ? 0 : Math.floor(tw / 2600) + 1;
       if (ti >= 0) nReg += Math.floor(ti / 350);
       nReg = Math.min(P.length, tw === Infinity || ti === Infinity ? P.length : nReg);
       const people = P.slice(0, nReg).map((p, i) => ({ n: p[0], city: p[1], country: p[2], lat: p[3], lng: p[4], t: startedWall / 1000 + i }));

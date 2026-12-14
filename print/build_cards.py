@@ -41,7 +41,21 @@ FONTS = f"""
 LOGO_W = (ROOT / "assets/img/sage-logo-white.svg").as_uri()
 LOGO_N = (ROOT / "assets/img/sage-logo-navy.svg").as_uri()
 S_W = (ROOT / "assets/img/sage-s-white.svg").as_uri()
-AM = (ROOT / "assets/img/am-logo-sm.png").as_uri()
+AM = (ROOT / "assets/img/am-logo.svg").as_uri()
+CO_W = (ROOT / "assets/img/sage-am-white.svg").as_uri()
+MAROON, CRIMSON, WORDS_INK, AMY, AMO = "#58002A", "#C80046", "#811840", "#FFBE16", "#FFA316"
+AM_WORDS = ["Arts and Humanities", "Social Sciences", "Women's Studies", "North America", "Europe", "Global History", "Media", "Twentieth Century"]
+AM_LEADERS = {2, 5, 8, 11}  # middle column of each sheet row: backs line up whichever way the printer flips
+
+def am_band(top_x, bot_x, fs, lh, pad_top=2, w_mm=111, h_mm=154):
+    """AM angled crimson band with subject words, as in AM flyers and decks (positions in % of the card).
+    Each line is indented to follow the slanted edge."""
+    line_mm = fs * lh * 0.3528
+    step = (bot_x - top_x) / 100 * w_mm * line_mm / h_mm
+    words = "".join(f'<div style="white-space:nowrap;margin-left:{i * step:.2f}mm">{w}</div>' for i, w in enumerate(AM_WORDS))
+    return f'''<div style="position:absolute;inset:0;background:{CRIMSON};clip-path:polygon({top_x}% 0,100% 0,100% 100%,{bot_x}% 100%)">
+      <div style="position:absolute;left:{top_x + 4}%;top:{pad_top}mm;font-family:'Sage Peak';font-weight:700;font-size:{fs}pt;line-height:{lh};color:{WORDS_INK}">{words}</div></div>'''
+
 TAG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1670 290' preserveAspectRatio='none'%3E%3Cpath d='M4 40Q835 -40 1666 40V288Q835 182 4 288Z'/%3E%3C/svg%3E\")"
 
 CSS = FONTS + f"""
@@ -87,21 +101,21 @@ E = html.escape
 def case_front(t, cid):
     c = CASES[cid]; am = c["brand"] == "AM"; b = BLEED
     url = f"{BASE}?c={t}{'A' if am else 'S'}"
-    band = "#FDBE16" if am else "#001A69"
+    band = MAROON if am else "#001A69"
     logo = f'<img src="{AM}" style="height:7mm">' if am else f'<img src="{LOGO_W}" style="height:6.2mm">'
-    tagc = "#001A69;color:#fff" if am else "#348AF7"
+    tagc = AMY if am else "#348AF7"
     kv = "".join(f'<div style="font-weight:700;color:#001A69">{k}</div><div>{E(v)}</div>' for k, v in
-                 [("Customer", c["org"]), ("Where", c["where"]), ("Resource", c["resource"]), ("At stake", c["value"])])
+                 [("Customer", c["org"]), ("Where", c["where"]), ("Resource", c["resource"]), ("At stake", c["value"])]).replace("color:#001A69", "color:" + (MAROON if am else "#001A69"))
     return f"""<div style="position:absolute;inset:0;background:#fff"></div>
     <div style="position:absolute;left:0;right:0;top:0;height:{b+21}mm;background:{band}"></div>
     <div style="position:absolute;left:{b+7}mm;top:{b+7}mm">{logo}</div>
-    <div style="position:absolute;right:{b+7}mm;top:{b+6}mm;font-family:'Sage Peak';font-weight:700;font-size:9pt;color:{'#001A69' if am else '#D9EEFF'};text-align:right;line-height:1.05">TABLE<br><span style="font-size:20pt">{t}</span></div>
+    <div style="position:absolute;right:{b+7}mm;top:{b+6}mm;font-family:'Sage Peak';font-weight:700;font-size:9pt;color:{AMY if am else '#D9EEFF'};text-align:right;line-height:1.05">TABLE<br><span style="font-size:20pt">{t}</span></div>
     <div style="position:absolute;left:{b+7}mm;right:{b+7}mm;top:{b+25}mm">
       <span class="tag" style="font-size:7pt;background:{tagc}">{'Adam Matthew' if am else 'Sage'} case</span>
-      <div style="font-family:'Sage Peak';font-weight:700;font-size:17pt;line-height:1.05;color:#001A69;margin:2.4mm 0 3mm">{E(c['title'])}</div>
+      <div style="font-family:'Sage Peak';font-weight:700;font-size:17pt;line-height:1.05;color:{MAROON if am else '#001A69'};margin:2.4mm 0 3mm">{E(c['title'])}</div>
       <div style="display:grid;grid-template-columns:15mm 1fr;gap:.8mm 2mm;font-size:7.2pt;line-height:1.3">{kv}</div>
       <div style="font-size:8.4pt;line-height:1.42;margin-top:3.4mm">{E(c['problem'])}</div>
-      <div style="background:#D9EEFF;padding:2.4mm 3mm;margin-top:2.8mm">
+      <div style="background:{'#F6EBD9' if am else '#D9EEFF'};{'border-left:1.2mm solid ' + CRIMSON + ';' if am else ''}padding:2.4mm 3mm;margin-top:2.8mm">
         <div style="font-size:5.6pt;font-weight:700;letter-spacing:.08em;color:#4A5A80">YOUR CHALLENGE</div>
         <div style="font-family:'Sage Peak';font-weight:500;font-size:9pt;line-height:1.28;color:#001A69;margin-top:.8mm">{E(c['question'])}</div></div>
     </div>
@@ -113,39 +127,54 @@ def case_front(t, cid):
 
 def case_back(brand):
     am = brand == "AM"; b = BLEED
-    bg = "#FDBE16" if am else "#001A69"; ink = "#001A69" if am else "#fff"; sub = "#001A69" if am else "#D9EEFF"
-    hl = "#fff" if am else "#08C9C4"
     steps = ["Read both case cards on your table.", "Choose the one your table wants to crack.", "One person scans the small leader card.", "Everyone scans the chosen case card."]
-    return f"""<div style="position:absolute;inset:0;background:{bg}"></div>
-    <img src="{S_W}" style="position:absolute;right:-14mm;bottom:-18mm;height:95mm;opacity:{'.18' if am else '.07'};{'filter:brightness(0) invert(.12) sepia(1) hue-rotate(190deg)' if am else ''}">
-    <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{b+9}mm;color:{ink}">
-      <img src="{LOGO_N if am else LOGO_W}" style="height:6.2mm">
-      <div style="font-family:'Sage Peak';font-weight:500;font-size:8pt;margin-top:9mm;color:{sub}">WSC 2027 - Sales case workshop</div>
-      <div style="font-family:'Sage Peak';font-weight:700;font-size:25pt;line-height:1;margin-top:2mm">Tales from the <span class="hl" style="background:{hl}">Field</span></div>
-      <div style="margin-top:9mm;background:{'#001A69' if am else '#08C9C4'};color:{'#fff' if am else '#001A69'};padding:3mm 4mm;font-family:'Sage Peak';font-weight:700;font-size:10.5pt;line-height:1.2">Keep this card face down<br>until the facilitator says go.</div>
-      <ol style="margin-top:7mm;padding-left:5mm;font-size:7.8pt;line-height:1.5;color:{ink}">{''.join(f'<li style="margin-bottom:1.3mm">{s}</li>' for s in steps)}</ol>
+    if am:
+        return f"""<div style="position:absolute;inset:0;background:{MAROON}"></div>
+    {am_band(62, 84, 19, 1.12, 4, 111, 154)}
+    <div style="position:absolute;left:{b+8}mm;top:{b+12}mm"><img src="{AM}" style="height:15mm"></div>
+    <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{b+40}mm;color:#fff">
+      <div style="font-family:'Sage Peak';font-weight:500;font-size:8pt;color:{AMY}">WSC 2027 - Sales case workshop</div>
+      <div style="font-family:'Sage Peak';font-weight:700;font-size:24pt;line-height:1;margin-top:2mm">Tales from<br>the Field</div>
+      <div style="margin-top:7mm;background:{AMY};color:{MAROON};padding:3mm 4mm;font-family:'Sage Peak';font-weight:700;font-size:10.5pt;line-height:1.2;width:63mm">Keep this card face down<br>until the facilitator says go.</div>
+      <ol style="margin-top:6mm;padding-left:5mm;font-size:7.8pt;line-height:1.5;width:66mm">{''.join(f'<li style="margin-bottom:1.3mm">{s}</li>' for s in steps)}</ol>
     </div>
-    <div style="position:absolute;left:{b+8}mm;bottom:{b+8}mm;font-family:'Sage Peak';font-weight:500;font-size:8pt;color:{sub}">{'Adam Matthew case' if am else 'Sage case'}</div>"""
+    <div style="position:absolute;left:{b+8}mm;bottom:{b+8}mm"><img src="{CO_W}" style="height:6mm"></div>"""
+    return f"""<div style="position:absolute;inset:0;background:#001A69"></div>
+    <img src="{S_W}" style="position:absolute;right:-14mm;bottom:-18mm;height:95mm;opacity:.07">
+    <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{b+9}mm;color:#fff">
+      <img src="{LOGO_W}" style="height:6.2mm">
+      <div style="font-family:'Sage Peak';font-weight:500;font-size:8pt;margin-top:9mm;color:#D9EEFF">WSC 2027 - Sales case workshop</div>
+      <div style="font-family:'Sage Peak';font-weight:700;font-size:25pt;line-height:1;margin-top:2mm">Tales from the <span class="hl">Field</span></div>
+      <div style="margin-top:9mm;background:#08C9C4;color:#001A69;padding:3mm 4mm;font-family:'Sage Peak';font-weight:700;font-size:10.5pt;line-height:1.2">Keep this card face down<br>until the facilitator says go.</div>
+      <ol style="margin-top:7mm;padding-left:5mm;font-size:7.8pt;line-height:1.5">{''.join(f'<li style="margin-bottom:1.3mm">{s}</li>' for s in steps)}</ol>
+    </div>
+    <div style="position:absolute;left:{b+8}mm;bottom:{b+8}mm;font-family:'Sage Peak';font-weight:500;font-size:8pt;color:#D9EEFF">Sage case</div>"""
 
 def leader_front(t):
-    b = BLEED; url = f"{BASE}?l={t}"
+    b = BLEED; url = f"{BASE}?l={t}"; am = t in AM_LEADERS
+    head = MAROON if am else "#08C9C4"; ink = AMY if am else "#001A69"
     return f"""<div style="position:absolute;inset:0;background:#fff"></div>
-    <div style="position:absolute;left:0;right:0;top:0;height:{b+15}mm;background:#08C9C4"></div>
-    <div style="position:absolute;left:{b+5}mm;top:{b+4}mm;font-family:'Sage Peak';font-weight:700;font-size:13pt;color:#001A69">Leader card</div>
-    <div style="position:absolute;right:{b+5}mm;top:{b+3}mm;font-family:'Sage Peak';font-weight:700;font-size:7pt;color:#001A69;text-align:right;line-height:1">TABLE<br><span style="font-size:15pt">{t}</span></div>
+    <div style="position:absolute;left:0;right:0;top:0;height:{b+15}mm;background:{head}"></div>
+    <div style="position:absolute;left:{b+5}mm;top:{b+4}mm;font-family:'Sage Peak';font-weight:700;font-size:13pt;color:{'#fff' if am else '#001A69'}">Leader card</div>
+    <div style="position:absolute;right:{b+5}mm;top:{b+3}mm;font-family:'Sage Peak';font-weight:700;font-size:7pt;color:{ink};text-align:right;line-height:1">TABLE<br><span style="font-size:15pt">{t}</span></div>
     <div style="position:absolute;left:{b+5}mm;right:{b+5}mm;top:{b+19}mm;font-size:6.6pt;line-height:1.42;color:#0B1220">
-      <b style="color:#001A69;font-family:'Sage Peak';font-size:8.4pt">One person per table.</b><br>Scan this card to become your table's leader. You will write your table's strategy on your phone.</div>
+      <b style="color:{MAROON if am else '#001A69'};font-family:'Sage Peak';font-size:8.4pt">One person per table.</b><br>Scan this card to become your table's leader. You will write your table's strategy on your phone.</div>
     <div style="position:absolute;left:{b+5}mm;right:{b+5}mm;bottom:{b+5}mm;display:flex;gap:3mm;align-items:center;justify-content:space-between">
       <div class="qr" style="width:22mm;height:22mm">{qr_svg(url)}</div>
       <div class="nfc" style="width:25mm;height:25mm">NFC<br>TAG</div></div>"""
 
-def leader_back():
+def leader_back(t):
     b = BLEED
+    if t in AM_LEADERS:
+        return f"""<div style="position:absolute;inset:0;background:{MAROON}"></div>
+    {am_band(58, 88, 13, 1.12, 3, 69, 94)}
+    <img src="{AM}" style="position:absolute;left:{b+6}mm;top:{b+28}mm;height:12.5mm">
+    <div style="position:absolute;left:{b+6}mm;top:{b+45}mm"><span class="hl" style="background:{AMY};color:{MAROON};font-family:'Sage Peak';font-weight:700;font-size:15pt">Leader</span></div>
+    <img src="{CO_W}" style="position:absolute;left:{b+6}mm;bottom:{b+6}mm;height:4.6mm">"""
     return f"""<div style="position:absolute;inset:0;background:#001A69"></div>
-    <img src="{S_W}" style="position:absolute;left:50%;top:50%;height:46mm;transform:translate(-50%,-58%);opacity:.95">
-    <div style="position:absolute;left:0;right:0;bottom:{b+9}mm;text-align:center;font-family:'Sage Peak';font-weight:700;font-size:15pt;color:#fff">
-      <span class="hl" style="font-size:15pt">Leader</span></div>
-    <div style="position:absolute;left:0;right:0;bottom:{b+4}mm;text-align:center;font-family:'Sage Peak';font-weight:500;font-size:6pt;color:#D9EEFF">Tales from the Field - WSC 2027</div>"""
+    <img src="{S_W}" style="position:absolute;left:50%;top:44%;height:42mm;transform:translate(-50%,-58%);opacity:.95">
+    <div style="position:absolute;left:0;right:0;bottom:{b+16}mm;text-align:center"><span class="hl" style="font-family:'Sage Peak';font-weight:700;font-size:15pt">Leader</span></div>
+    <div style="position:absolute;left:0;right:0;bottom:{b+6}mm;text-align:center"><img src="{CO_W}" style="height:4.6mm"></div>"""
 
 def build_html():
     pages = []
@@ -163,7 +192,9 @@ def build_html():
         ts = list(range(i + 1, min(i + 7, 13)))
         lp.append(sheet(279.4, 215.9, 63, 88, 3, 2, [leader_front(t) for t in ts]))
         # back side: mirror columns so each back lands behind its front (duplex, flip on long edge)
-        backs = [leader_back() for _ in ts]
+        # duplex: mirror each row (AM leaders sit in the middle column, so any flip lines up)
+        backs = []
+        for r in range(0, len(ts), 3): backs += [leader_back(x) for x in ts[r:r + 3][::-1]]
         lp.append(sheet(279.4, 215.9, 63, 88, 3, 2, backs))
     return case_html, "".join(lp)
 
@@ -194,4 +225,15 @@ async def main():
         cw.writerow(["Check-in (projected screen)", "", "", BASE])
     print("ok")
 
-asyncio.run(main())
+async def preview():
+    """Sample sheet showing how the Adam Matthew cards will look (placeholder text)."""
+    CASES["A1"] = dict(brand="AM", title="Adam Matthew case (sample)", org="Fictitious University", where="City, Country",
+        resource="AM Primary", value="Value at stake", problem="Placeholder text: the Adam Matthew case summary will go here once the case template arrives.",
+        question="The key question for the tables will go here.")
+    body = sheet(279.4, 215.9, 105, 148, 2, 1, [case_front(2, "A1"), case_back("AM")]) + \
+           sheet(279.4, 215.9, 63, 88, 3, 1, [leader_front(2), leader_back(2), leader_back(1)])
+    await render(body, 279.4, 215.9, OUT / "WSC2027_preview_AM.pdf")
+    del CASES["A1"]
+
+import sys
+asyncio.run(preview() if "--preview-am" in sys.argv else main())
