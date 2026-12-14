@@ -47,14 +47,15 @@ MAROON, CRIMSON, WORDS_INK, AMY, AMO = "#58002A", "#C80046", "#811840", "#FFBE16
 AM_WORDS = ["Arts and Humanities", "Social Sciences", "Women's Studies", "North America", "Europe", "Global History", "Media", "Twentieth Century"]
 AM_LEADERS = {2, 5, 8, 11}  # middle column of each sheet row: backs line up whichever way the printer flips
 
-def am_band(top_x, bot_x, fs, lh, pad_top=2, w_mm=111, h_mm=154):
-    """AM angled crimson band with subject words, as in AM flyers and decks (positions in % of the card).
-    Each line is indented to follow the slanted edge."""
-    line_mm = fs * lh * 0.3528
+def am_band(top_x, bot_x, w_mm, h_mm):
+    """AM angled crimson band with subject words, filling a section h_mm tall from top to bottom
+    (as in AM proposals and decks). top_x / bot_x: left edge of the band in % of the width."""
+    n = len(AM_WORDS); line_mm = h_mm / (n + 0.15)
+    fs = line_mm / 0.3528
     step = (bot_x - top_x) / 100 * w_mm * line_mm / h_mm
-    words = "".join(f'<div style="white-space:nowrap;margin-left:{i * step:.2f}mm">{w}</div>' for i, w in enumerate(AM_WORDS))
-    return f'''<div style="position:absolute;inset:0;background:{CRIMSON};clip-path:polygon({top_x}% 0,100% 0,100% 100%,{bot_x}% 100%)">
-      <div style="position:absolute;left:{top_x + 4}%;top:{pad_top}mm;font-family:'Sage Peak';font-weight:700;font-size:{fs}pt;line-height:{lh};color:{WORDS_INK}">{words}</div></div>'''
+    words = "".join(f'<div style="white-space:nowrap;height:{line_mm:.2f}mm;margin-left:{i * step:.2f}mm">{w}</div>' for i, w in enumerate(AM_WORDS))
+    return f'''<div style="position:absolute;left:0;top:0;width:{w_mm}mm;height:{h_mm}mm;background:{CRIMSON};clip-path:polygon({top_x}% 0,100% 0,100% 100%,{bot_x}% 100%)">
+      <div style="position:absolute;left:{top_x + 3}%;top:0;font-family:'Sage Peak';font-weight:700;font-size:{fs:.1f}pt;line-height:1;color:{WORDS_INK}">{words}</div></div>'''
 
 TAG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1670 290' preserveAspectRatio='none'%3E%3Cpath d='M4 40Q835 -40 1666 40V288Q835 182 4 288Z'/%3E%3C/svg%3E\")"
 
@@ -129,16 +130,18 @@ def case_back(brand):
     am = brand == "AM"; b = BLEED
     steps = ["Read both case cards on your table.", "Choose the one your table wants to crack.", "One person scans the small leader card.", "Everyone scans the chosen case card."]
     if am:
+        W, TOP = 105 + 2 * b, 70 + b
         return f"""<div style="position:absolute;inset:0;background:{MAROON}"></div>
-    {am_band(62, 84, 19, 1.12, 4, 111, 154)}
-    <div style="position:absolute;left:{b+8}mm;top:{b+12}mm"><img src="{AM}" style="height:15mm"></div>
-    <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{b+40}mm;color:#fff">
-      <div style="font-family:'Sage Peak';font-weight:500;font-size:8pt;color:{AMY}">WSC 2027 - Sales case workshop</div>
-      <div style="font-family:'Sage Peak';font-weight:700;font-size:24pt;line-height:1;margin-top:2mm">Tales from<br>the Field</div>
-      <div style="margin-top:7mm;background:{AMY};color:{MAROON};padding:3mm 4mm;font-family:'Sage Peak';font-weight:700;font-size:10.5pt;line-height:1.2;width:63mm">Keep this card face down<br>until the facilitator says go.</div>
-      <ol style="margin-top:6mm;padding-left:5mm;font-size:7.8pt;line-height:1.5;width:66mm">{''.join(f'<li style="margin-bottom:1.3mm">{s}</li>' for s in steps)}</ol>
+    {am_band(66, 82, W, TOP)}
+    <img src="{AM}" style="position:absolute;left:{b+8}mm;top:{b+24}mm;height:17mm">
+    <div style="position:absolute;left:0;right:0;top:{TOP}mm;height:0.25mm;background:rgba(255,255,255,.35)"></div>
+    <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{TOP + 6}mm;color:#fff">
+      <div style="font-family:'Sage Peak';font-weight:500;font-size:7.5pt;color:{AMO}">WSC 2027 - Sales case workshop</div>
+      <div style="font-family:'Sage Peak';font-weight:700;font-size:17pt;line-height:1.05;margin-top:1.2mm">Tales from the Field</div>
+      <div style="margin-top:4mm;background:{AMY};color:{MAROON};padding:2.4mm 3.5mm;font-family:'Sage Peak';font-weight:700;font-size:9.5pt;line-height:1.2">Keep this card face down until the facilitator says go.</div>
+      <ol style="margin-top:4mm;padding-left:4.5mm;font-size:7.4pt;line-height:1.45">{''.join(f'<li style="margin-bottom:.8mm">{s}</li>' for s in steps)}</ol>
     </div>
-    <div style="position:absolute;left:{b+8}mm;bottom:{b+8}mm"><img src="{CO_W}" style="height:6mm"></div>"""
+    <img src="{CO_W}" style="position:absolute;right:{b+8}mm;bottom:{b+7}mm;height:6.4mm">"""
     return f"""<div style="position:absolute;inset:0;background:#001A69"></div>
     <img src="{S_W}" style="position:absolute;right:-14mm;bottom:-18mm;height:95mm;opacity:.07">
     <div style="position:absolute;left:{b+8}mm;right:{b+8}mm;top:{b+9}mm;color:#fff">
@@ -166,11 +169,13 @@ def leader_front(t):
 def leader_back(t):
     b = BLEED
     if t in AM_LEADERS:
+        W, TOP = 63 + 2 * b, 64 + b
         return f"""<div style="position:absolute;inset:0;background:{MAROON}"></div>
-    {am_band(58, 88, 13, 1.12, 3, 69, 94)}
-    <img src="{AM}" style="position:absolute;left:{b+6}mm;top:{b+28}mm;height:12.5mm">
-    <div style="position:absolute;left:{b+6}mm;top:{b+45}mm"><span class="hl" style="background:{AMY};color:{MAROON};font-family:'Sage Peak';font-weight:700;font-size:15pt">Leader</span></div>
-    <img src="{CO_W}" style="position:absolute;left:{b+6}mm;bottom:{b+6}mm;height:4.6mm">"""
+    {am_band(64, 82, W, TOP)}
+    <img src="{AM}" style="position:absolute;left:{b+5}mm;top:{b+25}mm;height:11.5mm">
+    <div style="position:absolute;left:0;right:0;top:{TOP}mm;height:0.25mm;background:rgba(255,255,255,.35)"></div>
+    <div style="position:absolute;left:{b+5}mm;top:{TOP + 4.5}mm"><span class="hl" style="background:{AMY};color:{MAROON};font-family:'Sage Peak';font-weight:700;font-size:13pt">Leader</span></div>
+    <img src="{CO_W}" style="position:absolute;right:{b+5}mm;bottom:{b+5.5}mm;height:4.4mm">"""
     return f"""<div style="position:absolute;inset:0;background:#001A69"></div>
     <img src="{S_W}" style="position:absolute;left:50%;top:44%;height:42mm;transform:translate(-50%,-58%);opacity:.95">
     <div style="position:absolute;left:0;right:0;bottom:{b+16}mm;text-align:center"><span class="hl" style="font-family:'Sage Peak';font-weight:700;font-size:15pt">Leader</span></div>
