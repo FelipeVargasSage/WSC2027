@@ -353,7 +353,7 @@ function revealView() {
 /* ---------- data ---------- */
 async function refresh(force) {
   if (isDemo) return;
-  if (!pid) { me = null; render(); return; }
+  if (!pid) { if (!$("#reg")) { me = null; render(); } return; }  // never wipe a form being filled in
   try {
     const r = await rpc("p_me", { pid });
     if (r.error === "unknown") { localStorage.removeItem(LS); pid = null; me = null; render(); return; }
