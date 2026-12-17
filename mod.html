@@ -73,7 +73,8 @@ const T = {
     maxCase: "Máximo de mesas por caso", resetAll: "Borrar todo y empezar de cero", confirmReset: "Escribe BORRAR para confirmar", logout: "Salir",
     changePass: "Cambiar clave", newPass: "Nueva clave", demoOn: "MODO DEMO", demoRestart: "Reiniciar simulación", resetTableQ: "¿Reiniciar la mesa",
     codeFallback: "Sin clave de IA: se codificó por palabras clave.", codeOk: "Respuestas codificadas", nothing: "Aún no hay respuestas",
-    tipCode: "Resume con IA cada pregunta por caso. Puedes volver a codificar cuando lleguen más respuestas." },
+    tipCode: "Resume con IA cada pregunta por caso. Puedes volver a codificar cuando lleguen más respuestas.",
+    talkT: "Presentación", prev: "Anterior", nextSl: "Siguiente", toWorkshop: "Pasar al taller", noNotes: "Sin notas para esta diapositiva.", notesDemo: "Las notas del presentador aparecen aquí en el modo real (no se muestran en la demo)." },
   en: { title: "Moderator", pass: "Moderator password", enter: "Sign in", demo: "Open demo mode", demoHint: "Fixed simulation with fictitious participants. Real data is not touched.",
     wrong: "Wrong password", people: "People", countries: "Countries", tables: "Tables with case", submitted: "Submitted", scores: "Scorecards", votes: "Votes",
     phase: "Phase on screen", next: "Next phase", controls: "Controls", scan: "Card scanning open", ratings: "Scorecards open to participants",
@@ -83,7 +84,8 @@ const T = {
     maxCase: "Max tables per case", resetAll: "Delete everything and start over", confirmReset: "Type BORRAR to confirm", logout: "Sign out",
     changePass: "Change password", newPass: "New password", demoOn: "DEMO MODE", demoRestart: "Restart simulation", resetTableQ: "Reset table",
     codeFallback: "No AI key: coded by keywords.", codeOk: "Answers coded", nothing: "No answers yet",
-    tipCode: "AI summarizes each question per case. You can code again as more answers arrive." }
+    tipCode: "AI summarizes each question per case. You can code again as more answers arrive.",
+    talkT: "Presentation", prev: "Previous", nextSl: "Next", toWorkshop: "Go to the workshop", noNotes: "No notes for this slide.", notesDemo: "Speaker notes show here in live mode (hidden in the demo)." }
 };
 const t = (k) => T[L][k] || k;
 $("#lang").onclick = () => { L = L === "es" ? "en" : "es"; localStorage.setItem("wsc-mod-lang", L); $("#lang").textContent = L === "es" ? "EN" : "ES"; render(true); };
@@ -172,14 +174,37 @@ function tablesHtml(s) {
     <div>${c ? `<div class="c"><span class="pill ${c.brand === "AM" ? "am" : ""}"></span>${esc(c.title)}</div><div class="m">${x.leader ? esc(x.leader) : t("noLeader")} - ${filledCount(x.r)}/7${x.submitted ? " - OK" : ""} - ${x.members || 0} pax</div>` : `<div class="m">${t("choosing")} (${esc(x.sage)} / ${esc(x.am)})</div>`}</div>
     <button data-rt="${x.t}">${t("reset")}</button></div>`; }).join("");
 }
-let lastSkel = "", lastKpi = "", lastTab = "";
+let lastSkel = "", lastKpi = "", lastTab = "", notes = null;
+function talkBox(st) {
+  const n = st.slide || 1, N = WSC.C.SLIDES;
+  const note = notes ? (notes[n] || "") : null;
+  return `<div class="box" style="border-top-color:var(--teal)"><h2>${t("talkT")}<small>${n} / ${N}</small></h2>
+    <img src="${WSC.slideSrc(n)}" alt="" style="width:100%;display:block;aspect-ratio:16/9;background:var(--navy)">
+    <div class="row" style="margin-top:10px"><button class="btn btn--ghost" data-sl="-1" ${n <= 1 ? "disabled" : ""} style="flex:1;min-height:58px">&larr; ${t("prev")}</button>
+      <button class="btn btn--teal" data-sl="1" ${n >= N ? "disabled" : ""} style="flex:2;min-height:58px">${t("nextSl")} &rarr;</button></div>
+    ${n >= N ? `<button class="btn btn--block" style="margin-top:8px" data-p="instructions">${t("toWorkshop")}</button>` : ""}
+    <div class="note" style="margin-top:12px;font-size:14px;color:var(--ink);line-height:1.5;white-space:pre-line">${note === null ? (isDemo ? t("notesDemo") : "") : (note ? esc(note) : `<span style="color:var(--muted)">${t("noNotes")}</span>`)}</div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px">${Array.from({ length: N }, (_, i) => `<img src="${WSC.slideSrc(i + 1, true)}" data-go="${i + 1}" alt="${i + 1}" style="width:100%;display:block;cursor:pointer;outline:${i + 1 === n ? "3px solid var(--teal)" : "none"};opacity:${i + 1 === n ? 1 : .75}">`).join("")}</div>
+  </div>`;
+}
+function goSlide(n) {
+  n = Math.max(1, Math.min(WSC.C.SLIDES, n));
+  if (!snap || n === snap.state.slide) return;
+  snap.state.slide = n; render(true);
+  B.set({ slide: n }).catch((e) => toast("Error: " + e.message));
+}
+addEventListener("keydown", (e) => {
+  if (!snap || snap.state.phase !== "talk" || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (["ArrowRight", "PageDown"].includes(e.key)) goSlide((snap.state.slide || 1) + 1);
+  if (["ArrowLeft", "PageUp"].includes(e.key)) goSlide((snap.state.slide || 1) - 1);
+});
 function render(force) {
   if (!snap) return;
   const s = snap, st = s.state;
   const actv = activeCases(s);
   const all = s.cases.filter((c) => !c.pending);
   const hasAnswers = s.tables.some((x) => filledCount(x.r));
-  const skel = JSON.stringify([st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
+  const skel = JSON.stringify([st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
   if (force || skel !== lastSkel) {
     lastSkel = skel; lastKpi = ""; lastTab = "";
     $("#ht").textContent = isDemo ? "Demo" : t("title");
@@ -189,6 +214,7 @@ function render(force) {
       <a class="btn btn--blue" href="screen.html?demo=1" target="_blank">${t("openScreen")}</a>
       <a class="btn btn--ghost" href="index.html?demo=1" target="_blank">${t("openPart")}</a>
       <button class="btn btn--ghost" data-a="demoreset">${t("demoRestart")}</button></div></div>` : ""}
+    ${st.phase === "talk" ? talkBox(st) : ""}
     <div class="box"><div class="kpis" id="kpis"></div></div>
     <div class="box"><h2>${t("phase")}</h2>
       <div class="phases">${PHASES.map((p, i) => `<button class="ph ${i === ci ? "on" : i < ci ? "past" : ""}" data-p="${p.key}"><i>${i + 1}</i>${esc(p[L])}<small>${esc(L === "es" ? p.en : p.es)}</small></button>`).join("")}</div>
@@ -225,9 +251,11 @@ function render(force) {
 }
 // one delegated click handler: survives re-renders
 app.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-go]"); if (g && snap) return goSlide(+g.dataset.go);
   const b = e.target.closest("button,[data-p]"); if (!b || !snap) return;
   const st = snap.state, d = b.dataset;
   if (d.p) return setPhase(d.p);
+  if (d.sl) return goSlide((st.slide || 1) + (+d.sl));
   if (d.sw) return act(() => B.set({ [d.sw]: !st[d.sw] }));
   if (d.tm) {
     const nowS = Date.now() + skew; let end = null;
@@ -260,8 +288,11 @@ async function pull() {
   } catch (e) { console.warn(e); }
 }
 function start() {
+  if (!isDemo) rpc("mod_notes", { p: pass }).then((n) => { notes = n || {}; render(true); }).catch(() => {});
+  if (isDemo) DemoBus.listen((m) => { if (m.type === "cmd" && engine) { engine.set(m.patch); pull(); } });
   pull();
   setInterval(pull, isDemo ? 400 : 3000);
+  if (!isDemo) try { WSC.client().channel("mod-state").on("postgres_changes", { event: "UPDATE", schema: "public", table: "event_state" }, () => pull()).subscribe(); } catch (e) {}
 }
 
 if (isDemo) {

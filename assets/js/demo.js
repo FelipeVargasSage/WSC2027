@@ -130,12 +130,12 @@
       first_action: { summary: "Research the Dean's priorities and book a short meeting.", themes: [{ label: "Meet the Dean", count: 2 }] } } }
   } };
 
-  const ORDER = ["welcome", "instructions", "scan", "work", "results", "vote", "reveal", "close"];
+  const ORDER = ["welcome", "talk", "instructions", "scan", "work", "results", "vote", "reveal", "close"];
   // fixed pseudo-random numbers so every run is identical
   function rnd(i) { const x = Math.sin(i * 9301 + 49297) * 233280; return x - Math.floor(x); }
 
   function Engine() {
-    const state = { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, max_per_case: 4 };
+    const state = { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, max_per_case: 4, slide: 1 };
     let entered = { welcome: performance.now() }, codeAt = null, startedWall = Date.now();
     const idx = (k) => ORDER.indexOf(k);
     function elapsed(k) {
@@ -156,7 +156,7 @@
     }
     function code() { codeAt = performance.now() + 2600; }
     function reset() {
-      Object.assign(state, { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null });
+      Object.assign(state, { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, slide: 1 });
       entered = { welcome: performance.now() }; codeAt = null;
     }
 
@@ -164,10 +164,11 @@
       const now = performance.now();
       if (codeAt && now >= codeAt) { state.coded = CODED; state.coded_at = new Date().toISOString(); codeAt = null; }
       // registrations
-      const tw = elapsed("welcome"), ti = elapsed("instructions");
-      let nReg = tw < 0 ? 0 : Math.floor(tw / 2600) + 1;
+      // check-ins trickle in during welcome and the talk, faster once the workshop starts
+      const pi = idx(state.phase), tw = performance.now() - entered.welcome, ti = elapsed("instructions");
+      let nReg = Math.floor(tw / 2600) + 1;
       if (ti >= 0) nReg += Math.floor(ti / 350);
-      nReg = Math.min(P.length, tw === Infinity || ti === Infinity ? P.length : nReg);
+      nReg = Math.min(P.length, pi > idx("instructions") ? P.length : nReg);
       const people = P.slice(0, nReg).map((p, i) => ({ n: p[0], city: p[1], country: p[2], lat: p[3], lng: p[4], t: startedWall / 1000 + i }));
       // tables
       const ts = elapsed("scan"), tk = elapsed("work");
@@ -235,7 +236,7 @@
         const vopts = tables.filter((x) => x.chosen === mt.chosen && x.t !== 3 && x.r.bold_move).map((x) => ({ t: x.t, move: x.r.bold_move }));
         demoMe = {
           me: { name: P[PERSONA][0], table: ts >= 0 ? 3 : null, case: mt.chosen, leader: !!mt.leader },
-          state: { phase: state.phase, scan_open: state.scan_open, ratings_open: state.ratings_open, timer_end: state.timer_end },
+          state: { phase: state.phase, scan_open: state.scan_open, ratings_open: state.ratings_open, timer_end: state.timer_end, slide: state.slide },
           table: ts >= 0 ? { t: 3, sage: "S1", am: "A1", chosen: mt.chosen, leader: mt.leader, submitted: mt.submitted, r: mt.r } : null,
           case: myCase, table_cases: CASES.filter((c) => c.id === "S1" || c.id === "A1"),
           rated: tab === "score" && Object.keys(rd).length === SCALES.length, voted: tv > 4000 && vopts.length ? vopts[0].t : null,

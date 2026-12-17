@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#001A69">
-<title>Tales from the Field - WSC 2027</title>
+<title>Beyond the Discount - WSC 2027</title>
 <link rel="icon" href="assets/img/sage-s.svg">
 <link rel="stylesheet" href="assets/css/app.css">
 <style>
@@ -14,6 +14,9 @@
   header img { height: 30px; display: block; }
   header .ev { font-family: var(--font-display); font-weight: 500; font-size: 14px; color: var(--pale); }
   header h1 { color: var(--white); font-size: 26px; margin-top: 14px; line-height: 1.1; }
+  header .tagl { font-family: var(--font-display); font-weight: 500; font-size: 13px; color: var(--teal); margin-top: 4px; line-height: 1.3; }
+  .slide { width: 100%; aspect-ratio: 16 / 9; display: block; background: var(--navy); border-radius: 10px; }
+  .slideMeta { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
   header .who { font-size: 13px; color: var(--pale); margin-top: 6px; }
   main { padding: 22px 20px 120px; max-width: 560px; margin: 0 auto; }
   .tabs { display: flex; gap: 0; position: sticky; top: 0; background: var(--white); margin: -22px -20px 20px; padding: 0 20px; border-bottom: 2px solid var(--pale); z-index: 5; }
@@ -61,7 +64,8 @@
 <body>
 <header>
   <div class="row"><img src="assets/img/sage-am-white.svg" alt="Sage and AM"><span class="ev">WSC 2027</span></div>
-  <h1>Tales from the Field</h1>
+  <h1>Beyond the Discount</h1>
+  <div class="tagl">Selling Value, Creating Urgency, and Winning Without Discounts</div>
   <div class="who" id="who"></div>
 </header>
 <main id="app"><p class="muted">Loading...</p></main>
@@ -173,6 +177,7 @@ function render() {
   if (!me || me.error) { regView(); setSticky(""); $("#who").textContent = ""; return; }
   const st = me.state, m = me.me;
   $("#who").textContent = `${m.name}${m.table ? " - Table " + m.table : ""}${m.leader ? " - Leader" : ""}`;
+  if (st.phase === "talk") return talkView();
   if (["reveal", "close"].includes(st.phase) && me.reveal) return revealView();
   if (st.phase === "vote" && me.case) return voteView();
   if (!m.table) return waitView();
@@ -187,6 +192,18 @@ function render() {
   app.innerHTML = tabsHtml + body;
   $$(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.k; render(); scrollTo(0, 0); });
   if (tab === "strategy") wireStrategy(); else if (tab === "score") wireScore(); else setSticky("");
+}
+
+function talkView() {
+  const n = me.state.slide || 1;
+  const img = $("#slideImg");
+  if (img) { img.src = WSC.slideSrc(n); $("#slideN").textContent = `Slide ${n} of ${WSC.C.SLIDES}`; return; }
+  app.innerHTML = `<p class="lbl" style="margin:0 0 10px">Live presentation</p>
+    <img class="slide" id="slideImg" src="${WSC.slideSrc(n)}" alt="Current slide">
+    <div class="slideMeta"><span id="slideN">Slide ${n} of ${WSC.C.SLIDES}</span><span>Follows the big screen</span></div>
+    <div class="callout" style="margin-top:20px">Right after the talk: the workshop <b>${esc(WSC.C.WORKSHOP)}</b>. Keep the cards on your table face down until we say go.</div>`;
+  setSticky("");
+  WSC.preloadSlides();
 }
 
 function waitView() {
@@ -329,7 +346,7 @@ function revealView() {
     ${r.result ? `<div class="res">${esc(r.result)}</div>` : ""}
     ${r.advice ? `<p class="q" style="font-size:18px">"${esc(r.advice)}"</p>` : ""}
     ${r.owner ? `<p class="muted">Case shared by ${esc(r.owner)}</p>` : ""}
-    ${me.state.phase === "close" ? `<div class="callout" style="margin-top:20px">Thank you for joining <b>Tales from the Field</b>!</div>` : ""}`;
+    ${me.state.phase === "close" ? `<div class="callout" style="margin-top:20px">Thank you for joining <b>Beyond the Discount</b>!</div>` : ""}`;
   setSticky("");
 }
 
@@ -340,7 +357,7 @@ async function refresh(force) {
   try {
     const r = await rpc("p_me", { pid });
     if (r.error === "unknown") { localStorage.removeItem(LS); pid = null; me = null; render(); return; }
-    const sig = JSON.stringify([r.state, r.me, r.table?.chosen, r.table?.submitted, r.case?.id, r.rated, r.vote_options, !!r.reveal, (r.table_cases || []).length]);
+    const sig = JSON.stringify([r.state, r.state?.slide, r.me, r.table?.chosen, r.table?.submitted, r.case?.id, r.rated, r.vote_options, !!r.reveal, (r.table_cases || []).length]);
     const typing = document.activeElement && ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName);
     me = r;
     if (force || (sig !== lastSig && !typing)) { lastSig = sig; render(); }
@@ -365,7 +382,12 @@ if (isDemo) {
     if (pid) await processScan();
     await refresh(true);
     try {
-      WSC.client().channel("state").on("postgres_changes", { event: "UPDATE", schema: "public", table: "event_state" }, () => refresh()).subscribe();
+      WSC.client().channel("state").on("postgres_changes", { event: "UPDATE", schema: "public", table: "event_state" }, (pl) => {
+        // slide changes are applied straight from the change event, no extra request
+        const n = pl.new || {};
+        if (me && me.state && n.phase === "talk" && me.state.phase === "talk") { me.state.slide = n.slide; talkView(); return; }
+        refresh();
+      }).subscribe();
     } catch (e) {}
     setInterval(() => refresh(), 6000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

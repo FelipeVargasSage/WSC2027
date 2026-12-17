@@ -30,7 +30,8 @@
 
   const PHASES = [
     { key: "welcome", es: "Bienvenida y registro", en: "Welcome & check-in" },
-    { key: "instructions", es: "Instrucciones", en: "How it works" },
+    { key: "talk", es: "Presentación", en: "Presentation" },
+    { key: "instructions", es: "Taller: instrucciones", en: "Workshop: how it works" },
     { key: "scan", es: "Elegir caso y escanear", en: "Choose & scan" },
     { key: "work", es: "Trabajo en mesas", en: "Table work" },
     { key: "results", es: "Resultados", en: "Results" },
@@ -147,8 +148,10 @@
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + margin},${r + margin}h1v1h-1z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`;
   }
+  const slideSrc = (n, thumb) => `assets/slides/${thumb ? "t" : "s"}${String(n).padStart(2, "0")}.jpg`;
+  function preloadSlides() { for (let i = 1; i <= C.SLIDES; i++) { const im = new Image(); im.src = slideSrc(i); } }
   function brandOf(c) { return c && c.brand === "AM" ? "am" : "sage"; }
 
   window.WSC = { C, FIELDS, SCALES, RESOURCES, PHASES, $, $$, esc, toast, params, isDemo, client, rpc, DemoBus,
-    caseById, activeCases, aggregates, filledCount, fieldText, fallbackCode, fmtClock, qrSvg, brandOf };
+    caseById, activeCases, aggregates, filledCount, fieldText, fallbackCode, fmtClock, qrSvg, brandOf, slideSrc, preloadSlides };
 })();
