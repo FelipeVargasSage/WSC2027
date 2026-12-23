@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#001A69">
 <title>Beyond the Discount - WSC 2027</title>
 <link rel="icon" href="assets/img/sage-s.svg">
-<link rel="stylesheet" href="assets/css/app.css?v=3">
+<link rel="stylesheet" href="assets/css/app.css?v=4">
 <style>
   body { background: var(--white); min-height: 100vh; }
   header { background: var(--navy); color: var(--white); padding: 18px 20px 22px; position: sticky; top: 0; z-index: 10; }
@@ -62,6 +62,10 @@
   .reacts button { background: var(--pale); border: 0; border-radius: 12px; padding: 12px 0 8px; font-size: 30px; line-height: 1; color: var(--navy); }
   .reacts button small { display: block; font-size: 12px; font-weight: 700; margin-top: 6px; }
   .reacts button:active, .reacts button.hit { background: var(--teal); transform: scale(.96); }
+  .sticky .reacts { max-width: 560px; margin: 0 auto; }
+  .sticky .reacts button { padding: 8px 0 6px; font-size: 26px; }
+  .sticky .reacts:not(.hidden) + .inner:not(:empty) { margin-top: 10px; }
+  body.reacting main { padding-bottom: 200px; }
   .ask { margin-top: 20px; }
   .ask .anon { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; font-size: 14px; color: var(--navy); font-weight: 600; }
   .ask .anon input { width: 20px; height: 20px; }
@@ -76,12 +80,12 @@
   <div class="who" id="who"></div>
 </header>
 <main id="app"><p class="muted">Loading...</p></main>
-<div class="sticky hidden" id="sticky"><div class="inner" id="stickyInner"></div></div>
+<div class="sticky hidden" id="sticky"><div class="reacts hidden" id="stickyReact"></div><div class="inner" id="stickyInner"></div></div>
 
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/data/countries.js"></script>
-<script src="assets/js/config.js?v=3"></script>
-<script src="assets/js/common.js?v=3"></script>
+<script src="assets/js/config.js?v=4"></script>
+<script src="assets/js/common.js?v=4"></script>
 <script>
 const { $, $$, esc, toast, params, isDemo, rpc, FIELDS, SCALES, RESOURCES, DemoBus } = WSC;
 const app = $("#app");
@@ -178,7 +182,14 @@ function matchCountry(name) {
 }
 
 /* ---------- main render ---------- */
-function setSticky(html) { const s = $("#sticky"); if (!html) { s.classList.add("hidden"); return; } $("#stickyInner").innerHTML = html; s.classList.remove("hidden"); }
+const reactBtns = () => WSC.REACTIONS.map((r) => `<button type="button" data-react="${r.key}" aria-label="${r.label}">${r.emoji}<small>${r.label}</small></button>`).join("");
+// bottom bar: action buttons, plus reactions while results and real stories are on the big screen
+function setSticky(html) {
+  const live = !!me && ["results", "reveal"].includes(me.state?.phase), bar = $("#stickyReact");
+  if (live && !bar.childElementCount) { bar.innerHTML = reactBtns(); wireReacts(bar); }
+  bar.classList.toggle("hidden", !live); document.body.classList.toggle("reacting", live);
+  $("#stickyInner").innerHTML = html || ""; $("#sticky").classList.toggle("hidden", !html && !live);
+}
 
 function render() {
   if (!me || me.error) { regView(); setSticky(""); $("#who").textContent = ""; return; }
@@ -208,7 +219,7 @@ function talkView() {
   app.innerHTML = `<p class="lbl" style="margin:0 0 10px">Live presentation</p>
     <img class="slide" id="slideImg" src="${WSC.slideSrc(n)}" alt="Current slide">
     <div class="slideMeta"><span id="slideN">Slide ${n} of ${WSC.C.SLIDES}</span><span>Follows the big screen</span></div>
-    <div class="reacts">${WSC.REACTIONS.map((r) => `<button type="button" data-react="${r.key}" aria-label="${r.label}">${r.emoji}<small>${r.label}</small></button>`).join("")}</div>
+    <div class="reacts">${reactBtns()}</div>
     <form class="ask" id="askForm"><label class="field" style="margin:0"><span>Ask a question</span><textarea class="textarea" id="qText" maxlength="300" placeholder="We will collect it and answer it later"></textarea></label>
       <label class="anon"><input type="checkbox" id="qAnon"> Send anonymously</label>
       <button class="btn btn--block btn--blue" type="submit" id="qSend">Send question</button></form>
@@ -218,12 +229,15 @@ function talkView() {
   WSC.preloadSlides();
 }
 
-function wireTalk() {
-  $$("[data-react]").forEach((b) => b.onclick = async () => {
+function wireReacts(el) {
+  $$("[data-react]", el).forEach((b) => b.onclick = async () => {
     b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 350);
     if (isDemo) return toast("Demo mode: reactions are simulated");
     await rpc("p_react", { pid, k: b.dataset.react }).catch(() => toast("Could not send. Try again."));
   });
+}
+function wireTalk() {
+  wireReacts(app);
   $("#askForm").onsubmit = async (e) => {
     e.preventDefault();
     const q = $("#qText").value.trim(); if (q.length < 3) return toast("Write your question first");
@@ -416,7 +430,10 @@ if (isDemo) {
         // slide changes are applied straight from the change event, no extra request
         const n = pl.new || {};
         if (me && me.state && n.phase === "talk" && me.state.phase === "talk") { me.state.slide = n.slide; talkView(); return; }
-        refresh();
+        // only reload for changes this phone shows, and spread 80 phones over a second
+        const s = me?.state;
+        if (s && s.phase === n.phase && s.scan_open === n.scan_open && s.ratings_open === n.ratings_open) return;
+        setTimeout(() => refresh(), Math.random() * 1000);
       }).subscribe();
     } catch (e) {}
     setInterval(() => refresh(), 6000);

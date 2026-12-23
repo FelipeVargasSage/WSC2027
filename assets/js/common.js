@@ -42,6 +42,29 @@
 
   const REACTIONS = [ { key: "like", emoji: "\u{1F44D}", label: "Like" }, { key: "love", emoji: "\u2764\uFE0F", label: "Love" }, { key: "wow", emoji: "\u{1F62E}", label: "Wow" } ];
 
+  const REACT_PHASES = ["talk", "results", "reveal"];
+
+  /* ---------- session plan: minutes per phase (the live values are kept in the database) ---------- */
+  const AGENDA = { welcome: 5, talk: 25, instructions: 2, scan: 4, work: 12, results: 4, vote: 2, reveal: 5, close: 1 };
+  // agenda: [{phase, minutes}], start/now in ms. drift > 0 = behind, < 0 = ahead, 0 = inside the planned window
+  function agendaStatus(agenda, start, phase, now, entered) {
+    const i = agenda.findIndex((a) => a.phase === phase), ms = (a) => Number(a.minutes) * 60000;
+    const from = agenda.slice(0, i).reduce((s, a) => s + ms(a), 0), to = from + ms(agenda[i]);
+    const total = agenda.reduce((s, a) => s + ms(a), 0), el = now - start;
+    const drift = el > to ? el - to : el < from ? el - from : 0;
+    return { from, to, total, elapsed: el, left: Math.min(to - el, entered ? ms(agenda[i]) - (now - entered) : Infinity), drift, end: start + total + Math.max(0, drift) };
+  }
+  // most voted table per case and overall (ties are kept)
+  function winners(snap) {
+    const rows = (snap.votes || []).filter((v) => v.n > 0).map((v) => {
+      const tb = snap.tables.find((x) => x.t === v.t) || {};
+      return { t: v.t, n: v.n, c: caseById(snap, tb.chosen || v.case), move: tb.r?.bold_move || "", leader: tb.leader };
+    }).sort((a, b) => b.n - a.n || a.t - b.t);
+    const best = (list) => list.filter((r) => r.n === list[0].n);
+    const byCase = [...new Set(rows.map((r) => r.c?.id))].map((id) => best(rows.filter((r) => r.c?.id === id)));
+    return { top: rows.length ? best(rows) : [], byCase };
+  }
+
   /* ---------- small DOM helpers ---------- */
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
@@ -154,6 +177,6 @@
   function preloadSlides() { for (let i = 1; i <= C.SLIDES; i++) { const im = new Image(); im.src = slideSrc(i); } }
   function brandOf(c) { return c && c.brand === "AM" ? "am" : "sage"; }
 
-  window.WSC = { C, REACTIONS, FIELDS, SCALES, RESOURCES, PHASES, $, $$, esc, toast, params, isDemo, client, rpc, DemoBus,
+  window.WSC = { C, REACTIONS, REACT_PHASES, AGENDA, agendaStatus, winners, FIELDS, SCALES, RESOURCES, PHASES, $, $$, esc, toast, params, isDemo, client, rpc, DemoBus,
     caseById, activeCases, aggregates, filledCount, fieldText, fallbackCode, fmtClock, qrSvg, brandOf, slideSrc, preloadSlides };
 })();

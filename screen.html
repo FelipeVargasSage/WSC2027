@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beyond the Discount - Screen</title>
 <link rel="icon" href="assets/img/sage-s.svg">
-<link rel="stylesheet" href="assets/css/app.css?v=3">
+<link rel="stylesheet" href="assets/css/app.css?v=4">
 <style>
   html, body { height: 100%; background: var(--navy-deep); overflow: hidden; }
   #fit { position: fixed; inset: 0; overflow: hidden; }
@@ -36,6 +36,19 @@
   #qa .qi { background: #fff; color: var(--navy); border-radius: 22px; padding: 30px 36px 24px; border-left: 12px solid var(--teal); animation: rise .5s ease both; }
   #qa .qb { font-family: var(--font-display); font-weight: 500; font-size: 34px; line-height: 1.25; overflow-wrap: anywhere; }
   #qa .qw { font-size: 18px; color: var(--muted); margin-top: 14px; font-weight: 600; }
+  #party { position: absolute; inset: 0; z-index: 26; background: radial-gradient(1200px 800px at 50% 40%, #12309A 0%, var(--navy) 55%, var(--navy-deep) 100%); opacity: 0; pointer-events: none; transition: opacity .6s ease; text-align: center; }
+  #party.on { opacity: 1; }
+  #party canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  #party .pw { position: absolute; left: 160px; right: 160px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #party .pk { font-family: var(--font-display); font-weight: 500; font-size: 40px; color: var(--teal); }
+  #party .pt { font-family: var(--font-display); font-weight: 700; font-size: 190px; line-height: 1.05; color: #fff; margin: 6px 0 20px; }
+  #party.on .pt { animation: pop .8s ease both; }
+  #party .pt.many { font-size: 120px; }
+  #party .pm { font-family: var(--font-display); font-weight: 500; font-size: 40px; line-height: 1.3; color: #fff; max-width: 1300px; }
+  #party .pi { font-size: 26px; color: var(--pale); margin-top: 22px; }
+  #party .po { display: flex; gap: 20px; margin-top: 56px; flex-wrap: wrap; justify-content: center; }
+  #party .po div { background: rgba(217,238,255,.12); border-radius: 14px; padding: 16px 24px; font-size: 20px; color: var(--pale); }
+  #party .po b { display: block; font-family: var(--font-display); font-size: 28px; color: #fff; }
   #pass { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 30; background: #fff; color: var(--navy); padding: 34px; border-radius: 18px; width: 560px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
   #pass input { width: 100%; font-size: 26px; padding: 12px 14px; border: 2px solid var(--line); margin: 14px 0; }
   .chip.blue { background: var(--blue); }
@@ -180,6 +193,7 @@
   <div id="slides"><img id="slA" alt=""><img id="slB" alt="" style="opacity:0"></div>
   <div id="fx"></div>
   <div id="qa"></div>
+  <div id="party"><canvas id="confetti" width="1920" height="1080"></canvas><div class="pw" id="partyIn"></div></div>
   <div id="pass" class="hidden"><h3 style="color:var(--navy);font-size:30px">Presenter control</h3>
     <p style="margin:8px 0 0;font-size:18px;color:var(--muted)">Enter the moderator password once to change slides from this computer or a clicker.</p>
     <input type="password" id="passIn"><button class="btn" id="passGo">OK</button> <button class="btn btn--ghost" id="passNo">Cancel</button></div>
@@ -189,9 +203,9 @@
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/vendor/qrcode.js"></script>
 <script src="assets/data/countries.js"></script>
-<script src="assets/js/config.js?v=3"></script>
-<script src="assets/js/common.js?v=3"></script>
-<script src="assets/js/globe.js?v=3"></script>
+<script src="assets/js/config.js?v=4"></script>
+<script src="assets/js/common.js?v=4"></script>
+<script src="assets/js/globe.js?v=4"></script>
 <script>
 const { $, esc, FIELDS, SCALES, isDemo, rpc, DemoBus, aggregates, activeCases, caseById, filledCount, fieldText, fmtClock, qrSvg } = WSC;
 $("#evname").textContent = WSC.C.EVENT_SUB;
@@ -416,7 +430,8 @@ const EMOJI = Object.fromEntries(WSC.REACTIONS.map((r) => [r.key, r.emoji]));
 function float(kind) {
   const fx = $("#fx"); if (!EMOJI[kind] || fx.childElementCount > 40) return;
   const e = document.createElement("span"); e.textContent = EMOJI[kind];
-  e.style.left = 1600 + Math.random() * 240 + "px"; e.style.setProperty("--dx", (Math.random() * 140 - 70) + "px");
+  const edge = snap?.state?.phase !== "talk";  // keep to the margin when there is text on the right
+  e.style.left = (edge ? 1835 + Math.random() * 20 : 1600 + Math.random() * 240) + "px"; e.style.setProperty("--dx", (Math.random() * 140 - 70) * (edge ? .2 : 1) + "px");
   e.addEventListener("animationend", () => e.remove()); fx.appendChild(e);
 }
 let qItems = [], qShow = false, qPage = 0, qHtml = "";
@@ -429,12 +444,45 @@ function renderQA() {
   if (html !== qHtml) { qHtml = html; el.innerHTML = html; }
 }
 setInterval(() => { qPage++; renderQA(); }, 12000);
+/* winner celebration */
+let partyOn = false;
+function party(on) {
+  if (on && !snap) return;
+  if (on && !partyOn) {  // the result is frozen when the celebration starts
+    const w = WSC.winners(snap), top = w.top; if (!top.length) on = false; else {
+      const one = top.length === 1, nm = (l) => (l.length === 1 ? "Table " : "Tables ") + l.map((r) => r.t).join(l.length === 2 ? " and " : ", ");
+      const cut = (x) => x.length > 170 ? x.slice(0, 168) + "..." : x;
+      const others = w.byCase.filter((l) => !(l.length && l.every((r) => top.includes(r))));
+      const html = `<div class="pk">The boldest move</div><div class="pt ${one ? "" : "many"}">${nm(top)}</div>
+        ${one ? `<div class="pm">${esc(cut(top[0].move))}</div>` : ""}
+        <div class="pi">${top[0].n} ${top[0].n === 1 ? "vote" : "votes"}${one ? ` - ${esc(top[0].c?.title || "")}${top[0].leader ? ` - Led by ${esc(top[0].leader)}` : ""}` : " each"}</div>
+        ${others.length ? `<div class="po">${others.map((l) => `<div>${esc(l[0].c?.title || "")}<b>${nm(l)} - ${l[0].n} ${l[0].n === 1 ? "vote" : "votes"}</b></div>`).join("")}</div>` : ""}`;
+      $("#partyIn").innerHTML = html;
+    }
+  }
+  $("#party").classList.toggle("on", on);
+  const start = on && !partyOn; partyOn = on;
+  if (start) confetti();
+}
+function confetti() {
+  const cx = $("#confetti").getContext("2d"), col = ["#08C9C4", "#348AF7", "#FFBE16", "#C80046", "#FFFFFF", "#D9EEFF"];
+  const mk = (i) => { const l = i % 2; return { x: l ? 0 : 1920, y: 900, vx: (l ? 1 : -1) * (260 + Math.random() * 1000), vy: -(700 + Math.random() * 900), r: Math.random() * 6, vr: (Math.random() - .5) * 10, w: 12 + Math.random() * 14, c: col[i % col.length], at: Math.floor(i / 70) * 1.3 }; };
+  const ps = Array.from({ length: 280 }, (_, i) => mk(i)); let last = performance.now(), T = 0;
+  (function step(now) {
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; T += dt; cx.clearRect(0, 0, 1920, 1080);
+    if (!partyOn || T > 14) { cx.clearRect(0, 0, 1920, 1080); return; }
+    ps.forEach((p) => { if (T < p.at || p.y > 1120) return;
+      p.vy += 760 * dt; p.vx *= 1 - .7 * dt; if (p.vy > 260) p.vy = 260; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.w * .3 * Math.abs(Math.cos(p.r)) - 2, p.w, p.w * .6 * Math.abs(Math.cos(p.r)) + 3); cx.restore(); });
+    requestAnimationFrame(step);
+  })(last);
+}
 let demoSeen = null;
 function demoLive(l) {
   if (!l) return;
   const last = l.feed.length ? l.feed[l.feed.length - 1].id : 0;
   if (demoSeen !== null) l.feed.filter((r) => r.id > demoSeen).forEach((r) => float(r.kind));
-  demoSeen = last; qShow = l.show; qItems = l.questions.filter((q) => !q.answered).slice().reverse(); renderQA();
+  demoSeen = last; party(l.celebrate); qShow = l.show; qItems = l.questions.filter((q) => !q.answered).slice().reverse(); renderQA();
 }
 
 function apply(s) {
@@ -479,7 +527,7 @@ if (isDemo) {
   }
   poll();
   async function pollQA() {
-    try { const q = await rpc("screen_questions"); qShow = q.show; qItems = q.items; renderQA(); } catch (e) {}
+    try { const q = await rpc("screen_questions"); qShow = q.show; qItems = q.items; renderQA(); party(q.celebrate); } catch (e) {}
   }
   pollQA(); setInterval(pollQA, 3000);
   try {

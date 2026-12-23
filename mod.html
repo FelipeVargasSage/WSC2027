@@ -7,10 +7,10 @@
 <meta name="robots" content="noindex">
 <title>Moderador - Beyond the Discount</title>
 <link rel="icon" href="assets/img/sage-s.svg">
-<link rel="stylesheet" href="assets/css/app.css?v=3">
+<link rel="stylesheet" href="assets/css/app.css?v=4">
 <style>
   body { background: #F3F8FF; min-height: 100vh; }
-  header { background: var(--navy); color: var(--white); padding: 14px 18px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  header { background: var(--navy); color: var(--white); padding: 14px 18px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   header img { height: 24px; display: block; }
   header .t { font-family: var(--font-display); font-weight: 500; font-size: 15px; color: var(--pale); }
   header .lang { background: transparent; color: var(--white); border: 2px solid rgba(255,255,255,.4); padding: 4px 10px; font-weight: 700; font-size: 12px; }
@@ -48,6 +48,14 @@
   .login { max-width: 380px; margin: 40px auto; padding: 0 18px; }
   .timer { font-family: var(--font-display); font-weight: 700; font-size: 34px; color: var(--navy); }
   .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  #clockbar { flex: 0 0 calc(100% + 36px); margin: 0 -18px -14px; padding: 7px 18px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; font-weight: 700; background: var(--teal); color: var(--navy); }
+  #clockbar.late { background: var(--am); } #clockbar.early { background: var(--pale); }
+  #clockbar b { font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .cue { font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+  .ag { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--navy); }
+  .ag td, .ag th { padding: 6px 4px; border-bottom: 1px solid var(--pale); text-align: right; } .ag td:first-child, .ag th:first-child { text-align: left; }
+  .ag th { font-size: 11px; color: var(--muted); } .ag tr.on td { background: var(--pale); font-weight: 700; }
+  .ag input { width: 64px; padding: 6px; border: 2px solid var(--line); text-align: right; font-size: 16px; }
   .rx { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; color: var(--navy); }
   .rx th { font-size: 20px; font-weight: 400; } .rx td, .rx th { padding: 5px 4px; border-bottom: 1px solid var(--pale); text-align: center; }
   .rx td:first-child { text-align: left; }
@@ -61,14 +69,14 @@
 </style>
 </head>
 <body>
-<header><div style="display:flex;align-items:center;gap:12px"><img src="assets/img/sage-am-white.svg" alt="Sage and AM"><span class="t" id="ht"></span></div><button class="lang" id="lang">EN</button></header>
+<header><div style="display:flex;align-items:center;gap:12px"><img src="assets/img/sage-am-white.svg" alt="Sage and AM"><span class="t" id="ht"></span></div><button class="lang" id="lang">EN</button><div id="clockbar" class="hidden"></div></header>
 <main id="app"></main>
 
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/vendor/qrcode.js"></script>
-<script src="assets/js/config.js?v=3"></script>
-<script src="assets/js/common.js?v=3"></script>
-<script src="assets/js/demo.js?v=3"></script>
+<script src="assets/js/config.js?v=4"></script>
+<script src="assets/js/common.js?v=4"></script>
+<script src="assets/js/demo.js?v=4"></script>
 <script>
 const { $, $$, esc, toast, isDemo, rpc, REACTIONS, PHASES, FIELDS, DemoBus, activeCases, caseById, filledCount, fallbackCode, fmtClock } = WSC;
 let L = localStorage.getItem("wsc-mod-lang") || "es";
@@ -84,7 +92,10 @@ const T = {
     codeFallback: "Sin clave de IA: se codificó por palabras clave.", codeOk: "Respuestas codificadas", nothing: "Aún no hay respuestas",
     tipCode: "Resume con IA cada pregunta por caso. Puedes volver a codificar cuando lleguen más respuestas.",
     talkT: "Presentación", prev: "Anterior", nextSl: "Siguiente", toWorkshop: "Pasar al taller", noNotes: "Sin notas para esta diapositiva.", notesDemo: "Las notas del presentador aparecen aquí en el modo real (no se muestran en la demo).",
-    qa: "Preguntas y reacciones", showQ: "Ver preguntas en pantalla", hideQ: "Quitar preguntas de la pantalla", anon: "Anónima", answered: "Respondida", reopen: "Reabrir", noQ: "Aún no hay preguntas.", thisSl: "Esta diapositiva", total: "Total", bySlide: "Por diapositiva", slideW: "Diapositiva", dl: "Descargar (CSV)" },
+    qa: "Preguntas y reacciones", showQ: "Ver preguntas en pantalla", hideQ: "Quitar preguntas de la pantalla", anon: "Anónima", answered: "Respondida", reopen: "Reabrir", noQ: "Aún no hay preguntas.", thisSl: "Esta diapositiva", total: "Total", bySlide: "Por diapositiva y momento", slideW: "Diapositiva", dl: "Descargar (CSV)", moment: "Este momento",
+    party: "Mesa ganadora", partyOn: "Celebrar en pantalla", partyOff: "Quitar celebración", noVotes: "Aún no hay votos.", table: "Mesa", tie: "Empate", votesW: "votos",
+    ag: "Guion y tiempos", startClock: "Iniciar reloj", resetClock: "Reiniciar reloj", onTime: "A tiempo", late: "atrasado", early: "adelantado", left: "quedan", over: "pasados",
+    endAt: "Fin", plan: "Plan", real: "Real", editT: "Cambiar minutos", save: "Guardar tiempos", gCheck: "Check-in", gTalk: "Presentación", gWork: "Taller", totalT: "Total", should: "Deberías ir por la diapositiva", clockHint: "El reloj arranca solo al pasar a la presentación. Úsalo antes si quieres medir el check-in.", rcQ: "¿Reiniciar el reloj?" },
   en: { title: "Moderator", pass: "Moderator password", enter: "Sign in", demo: "Open demo mode", demoHint: "Fixed simulation with fictitious participants. Real data is not touched.",
     wrong: "Wrong password", people: "People", countries: "Countries", tables: "Tables with case", submitted: "Submitted", scores: "Scorecards", votes: "Votes",
     phase: "Phase on screen", next: "Next phase", controls: "Controls", scan: "Card scanning open", ratings: "Scorecards open to participants",
@@ -96,7 +107,20 @@ const T = {
     codeFallback: "No AI key: coded by keywords.", codeOk: "Answers coded", nothing: "No answers yet",
     tipCode: "AI summarizes each question per case. You can code again as more answers arrive.",
     talkT: "Presentation", prev: "Previous", nextSl: "Next", toWorkshop: "Go to the workshop", noNotes: "No notes for this slide.", notesDemo: "Speaker notes show here in live mode (hidden in the demo).",
-    qa: "Questions and reactions", showQ: "Show questions on screen", hideQ: "Remove questions from screen", anon: "Anonymous", answered: "Answered", reopen: "Reopen", noQ: "No questions yet.", thisSl: "This slide", total: "Total", bySlide: "By slide", slideW: "Slide", dl: "Download (CSV)" }
+    qa: "Questions and reactions", showQ: "Show questions on screen", hideQ: "Remove questions from screen", anon: "Anonymous", answered: "Answered", reopen: "Reopen", noQ: "No questions yet.", thisSl: "This slide", total: "Total", bySlide: "By slide and moment", slideW: "Slide", dl: "Download (CSV)", moment: "This moment",
+    party: "Winning table", partyOn: "Celebrate on screen", partyOff: "Remove celebration", noVotes: "No votes yet.", table: "Table", tie: "Tie", votesW: "votes",
+    ag: "Run of show", startClock: "Start clock", resetClock: "Reset clock", onTime: "On time", late: "behind", early: "ahead", left: "left", over: "over",
+    endAt: "Ends", plan: "Plan", real: "Actual", editT: "Change minutes", save: "Save times", gCheck: "Check-in", gTalk: "Presentation", gWork: "Workshop", totalT: "Total", should: "You should be on slide", clockHint: "The clock starts by itself when you move to the presentation. Start it earlier to time the check-in.", rcQ: "Reset the clock?" }
+};
+const CUES = {
+  es: { welcome: "Invita a escanear el QR. Las cartas quedan boca abajo.", talk: "Avanza las diapositivas. Recuerda que pueden reaccionar y preguntar desde el celular.",
+    instructions: "Explica los tres pasos. Quien no se registró lo hace ahora; se terminan de repartir las cartas.", scan: "Las mesas voltean las cartas y eligen un caso. Primero escanea el líder, luego los demás.",
+    work: "Inicia el temporizador. A la mitad, recuérdales pasar a la acción de 48 horas y llenar las escalas.", results: "Toca Codificar respuestas. Comenta una idea por caso, sin leer todo.",
+    vote: "Cada persona vota por la idea de otra mesa. Al final, celebra a la mesa ganadora.", reveal: "Cuenta qué pasó en la vida real y compáralo con lo que propusieron.", close: "Agradece y repite la idea central: pause, probe, prove, propose." },
+  en: { welcome: "Invite everyone to scan the QR. Cards stay face down.", talk: "Move through the slides. Remind people they can react and ask from their phone.",
+    instructions: "Explain the three steps. Late arrivals check in now; finish handing out cards.", scan: "Tables flip the cards and pick a case. Leader scans first, then everyone else.",
+    work: "Start the timer. Halfway, remind them about the 48-hour action and the scorecard.", results: "Tap Code answers. Comment on one idea per case, do not read everything.",
+    vote: "Everyone votes for another table's idea. Then celebrate the winning table.", reveal: "Tell what really happened and compare it with their proposals.", close: "Say thank you and repeat the core idea: pause, probe, prove, propose." }
 };
 const t = (k) => T[L][k] || k;
 $("#lang").onclick = () => { L = L === "es" ? "en" : "es"; localStorage.setItem("wsc-mod-lang", L); $("#lang").textContent = L === "es" ? "EN" : "ES"; render(true); };
@@ -110,6 +134,9 @@ let snap = null, skew = 0, busy = false;
 const live = {
   live: () => rpc("mod_live", { p: pass }),
   showQ: (v) => rpc("mod_show_questions", { p: pass, v }),
+  celebrate: (v) => rpc("mod_celebrate", { p: pass, v }),
+  clock: (run) => rpc("mod_clock", { p: pass, run }),
+  agenda: (mins) => rpc("mod_agenda", { p: pass, mins }),
   answer: (qid, v) => rpc("mod_answer", { p: pass, qid, v }),
   snapshot: () => rpc("screen_snapshot"),
   set: (patch) => rpc("mod_set", { p: pass, patch }),
@@ -131,6 +158,9 @@ let engine = null;
 const demo = {
   live: async () => engine.snapshot().live,
   showQ: async (v) => engine.showQ(v),
+  celebrate: async (v) => engine.celebrate(v),
+  clock: async (run) => engine.clock(run),
+  agenda: async (m) => engine.agenda(m),
   answer: async (qid, v) => engine.answer(qid, v),
   snapshot: async () => engine.snapshot(),
   set: async (patch) => engine.set(patch),
@@ -165,7 +195,6 @@ async function act(fn, msg) {
 }
 function setPhase(k) {
   const patch = { phase: k };
-  if (liveData?.show) B.showQ(false).catch(() => {});
   if (!isDemo) {
     if (k === "scan") patch.scan_open = true;
     if (k === "work") { patch.scan_open = true; patch.ratings_open = true; }
@@ -220,14 +249,17 @@ addEventListener("keydown", (e) => {
 function qaHtml(s) {
   const d = liveData; if (!d) return "";
   const slide = s.state.slide || 1;
-  const sum = (k, sl) => d.reactions.filter((r) => r.kind === k && (sl == null || r.slide === sl)).reduce((a, r) => a + r.n, 0);
-  const slides = [...new Set(d.reactions.map((r) => r.slide))].sort((a, b) => a - b);
+  const ph = s.state.phase, phaseName = (k) => PHASES.find((p) => p.key === k)?.[L] || k;
+  const keyOf = (r) => (r.phase || "talk") === "talk" ? r.slide : r.phase;
+  const sum = (k, sl) => d.reactions.filter((r) => r.kind === k && (sl == null || keyOf(r) === sl)).reduce((a, r) => a + r.n, 0);
+  const have = new Set(d.reactions.map(keyOf));
+  const slides = [...[...have].filter((x) => typeof x === "number").sort((a, b) => a - b), ...["results", "reveal"].filter((x) => have.has(x))];
   const open = d.questions.filter((q) => !q.answered).length;
   const row = (label, sl) => `<tr><td>${label}</td>${REACTIONS.map((r) => `<td>${sum(r.key, sl)}</td>`).join("")}</tr>`;
   return `<h2>${t("qa")}<small>${open} / ${d.questions.length}</small></h2>
     <button class="btn ${d.show ? "btn--danger" : "btn--teal"} btn--block" data-a="showq" style="min-height:56px">${d.show ? t("hideQ") : t("showQ") + " (" + open + ")"}</button>
-    <table class="rx"><tr><th></th>${REACTIONS.map((r) => `<th>${r.emoji}</th>`).join("")}</tr>${s.state.phase === "talk" ? row(t("thisSl"), slide) : ""}${row("<b>" + t("total") + "</b>", null)}</table>
-    ${slides.length ? `<details id="bys"><summary>${t("bySlide")}</summary><table class="rx">${slides.map((n) => row(t("slideW") + " " + n, n)).join("")}</table></details>` : ""}
+    <table class="rx"><tr><th></th>${REACTIONS.map((r) => `<th>${r.emoji}</th>`).join("")}</tr>${ph === "talk" ? row(t("thisSl"), slide) : WSC.REACT_PHASES.includes(ph) ? row(t("moment"), ph) : ""}${row("<b>" + t("total") + "</b>", null)}</table>
+    ${slides.length ? `<details id="bys"><summary>${t("bySlide")}</summary><table class="rx">${slides.map((n) => row(typeof n === "number" ? t("slideW") + " " + n : phaseName(n), n)).join("")}</table></details>` : ""}
     <div class="qs">${d.questions.length ? d.questions.map((q) => `<div class="qrow ${q.answered ? "done" : ""}"><div><div>${esc(q.body)}</div><div class="m">${q.name ? esc(q.name) : t("anon")} - ${t("slideW")} ${q.slide}</div></div>
       <button data-qa="${q.id}" data-v="${q.answered ? 0 : 1}">${q.answered ? t("reopen") : t("answered")}</button></div>`).join("") : `<p class="note">${t("noQ")}</p>`}</div>
     <button class="btn btn--ghost btn--block" data-a="csv" style="margin-top:10px">${t("dl")}</button>`;
@@ -236,10 +268,52 @@ function downloadCsv() {
   const cell = (v) => { let x = String(v ?? ""); if (/^[=+\-@]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
   const rows = [["type", "slide", "name", "question_or_reaction", "count", "answered", "time"],
     ...liveData.questions.slice().reverse().map((q) => ["question", q.slide, q.name || "Anonymous", q.body, 1, q.answered ? "yes" : "no", q.at || ""]),
-    ...liveData.reactions.map((r) => ["reaction", r.slide, "", r.kind, r.n, "", ""])];
+    ...liveData.reactions.map((r) => ["reaction", (r.phase || "talk") === "talk" ? r.slide : r.phase, "", r.kind, r.n, "", ""])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
   a.download = "preguntas y reacciones.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const mmss = (ms) => { const x = Math.floor(Math.abs(ms) / 1000); return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
+function groupTotals(m) { const w = Object.entries(m).filter(([k]) => !["welcome", "talk"].includes(k)).reduce((a, [, v]) => a + (+v || 0), 0); const c = +m.welcome || 0, k = +m.talk || 0;
+  return `${t("gCheck")} ${c} + ${t("gTalk")} ${k} + ${t("gWork")} ${w} = <b>${t("totalT")} ${c + k + w} min</b>`; }
+function agendaHtml(s) {
+  const d = liveData; if (!d?.agenda) return "";
+  const mins = Object.fromEntries(d.agenda.map((a) => [a.phase, +a.minutes]));
+  return `<h2>${t("ag")}</h2><p class="cue">${esc(CUES[L][s.state.phase] || "")}</p><p class="cue" id="pace" style="font-weight:700;color:var(--navy)"></p>
+    <table class="ag"><tr><th></th><th>${t("plan")}</th><th>${t("real")}</th></tr>${d.agenda.map((a) => `<tr class="${a.phase === s.state.phase ? "on" : ""}"><td>${esc(PHASES.find((p) => p.key === a.phase)?.[L] || a.phase)}</td><td>${+a.minutes} min</td><td>${+a.actual ? mmss(a.actual * 1000) : "-"}</td></tr>`).join("")}</table>
+    <p class="note">${groupTotals(mins)}</p>
+    <div class="row" style="margin-top:10px"><button class="btn ${d.start ? "btn--ghost" : "btn--teal"}" data-a="clock">${d.start ? t("resetClock") : t("startClock")}</button><button class="btn btn--ghost" data-a="editag">${t("editT")}</button></div>
+    ${d.start ? "" : `<p class="note">${t("clockHint")}</p>`}`;
+}
+let editing = false, lastAg = "", lastParty = "";
+function editAgenda() {
+  editing = true;
+  $("#agbox").innerHTML = `<h2>${t("editT")}</h2><table class="ag">${liveData.agenda.map((a) => `<tr><td>${esc(PHASES.find((p) => p.key === a.phase)?.[L] || a.phase)}</td><td><input type="number" inputmode="decimal" min="0" max="240" step="0.5" data-min="${a.phase}" value="${+a.minutes}" aria-label="${esc(a.phase)}"> min</td></tr>`).join("")}</table>
+    <p class="note" id="agsum"></p><div class="row" style="margin-top:10px"><button class="btn btn--teal" data-a="saveag">${t("save")}</button><button class="btn btn--ghost" data-a="cancelag">X</button></div>`;
+  const read = () => Object.fromEntries($$("[data-min]").map((i) => [i.dataset.min, +i.value || 0]));
+  const upd = () => { $("#agsum").innerHTML = groupTotals(read()); }; $$("[data-min]").forEach((i) => i.oninput = upd); upd();
+}
+function partyHtml(s) {
+  if (!["vote", "reveal", "close"].includes(s.state.phase) || liveData?.celebrate === undefined) return "";
+  const top = WSC.winners(s).top;
+  return `<h2>${t("party")}</h2>` + (top.length ? `<p class="cue"><b>${top.length > 1 ? t("tie") + ": " : ""}${top.map((r) => t("table") + " " + r.t).join(", ")}</b> - ${top[0].n} ${t("votesW")}</p>
+    <button class="btn ${liveData.celebrate ? "btn--danger" : "btn--teal"} btn--block" data-a="party">${liveData.celebrate ? t("partyOff") : t("partyOn")}</button>` : `<p class="note">${t("noVotes")}</p>`);
+}
+function paintSide() {
+  const p = $("#partybox"), a = $("#agbox"); if (!p || !snap) return;
+  const ph = partyHtml(snap); if (ph !== lastParty) { p.innerHTML = lastParty = ph; p.classList.toggle("hidden", !ph); }
+  if (!editing) { const ah = agendaHtml(snap); if (ah !== lastAg) { a.innerHTML = lastAg = ah; a.classList.toggle("hidden", !ah); } }
+}
+function clockTick() {
+  const bar = $("#clockbar"), d = liveData;
+  if (!d?.start || !d.agenda || !snap) { bar.classList.add("hidden"); if ($("#pace")) $("#pace").textContent = ""; return; }
+  const now = Date.now() + skew, ph = snap.state.phase, x = WSC.agendaStatus(d.agenda, new Date(d.start).getTime(), ph, now, new Date(d.entered).getTime());
+  const min = Math.round(Math.abs(x.drift) / 60000), st = min < 1 ? "" : x.drift > 0 ? "late" : "early";
+  bar.className = st;
+  bar.innerHTML = `<span><b>${mmss(x.left)}</b> ${x.left >= 0 ? t("left") : t("over")}</span><span>${st ? min + " min " + t(st) : t("onTime")}</span><span>${t("endAt")} ${new Date(x.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>`;
+  const pc = $("#pace"); if (!pc) return;
+  const N = WSC.C.SLIDES, done = now - new Date(d.entered).getTime(), len = done + Math.max(0, x.left);
+  pc.textContent = ph === "talk" && len > 0 ? `${t("should")} ${Math.max(1, Math.min(N, Math.floor(done / len * N) + 1))}` : "";
 }
 function paintQa() {
   const el = $("#qabox"); if (!el || !snap) return;
@@ -253,9 +327,9 @@ function render(force) {
   const actv = activeCases(s);
   const all = s.cases.filter((c) => !c.pending);
   const hasAnswers = s.tables.some((x) => filledCount(x.r));
-  const skel = JSON.stringify([!!liveData?.show, st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
+  const skel = JSON.stringify([liveData?.agenda?.find((a) => a.phase === "work")?.minutes, !!liveData?.show, st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
   if (force || skel !== lastSkel) {
-    lastSkel = skel; lastKpi = ""; lastTab = ""; lastQa = "";
+    lastSkel = skel; lastKpi = ""; lastTab = ""; lastQa = ""; lastAg = ""; lastParty = ""; editing = false;
     $("#ht").textContent = isDemo ? "Demo" : t("title");
     const ci = PHASES.findIndex((p) => p.key === st.phase);
     app.innerHTML = `
@@ -264,7 +338,9 @@ function render(force) {
       <a class="btn btn--ghost" href="index.html?demo=1" target="_blank">${t("openPart")}</a>
       <button class="btn btn--ghost" data-a="demoreset">${t("demoRestart")}</button></div></div>` : ""}
     ${st.phase === "talk" ? talkBox(st) : ""}
+    <div class="box hidden" id="partybox" style="border-top-color:var(--am)"></div>
     <div class="box hidden" id="qabox" style="border-top-color:var(--teal)"></div>
+    <div class="box hidden" id="agbox"></div>
     <div class="box"><div class="kpis" id="kpis"></div></div>
     <div class="box"><h2>${t("phase")}</h2>
       <div class="phases">${PHASES.map((p, i) => `<button class="ph ${i === ci ? "on" : i < ci ? "past" : ""}" data-p="${p.key}"><i>${i + 1}</i>${esc(p[L])}<small>${esc(L === "es" ? p.en : p.es)}</small></button>`).join("")}</div>
@@ -274,7 +350,7 @@ function render(force) {
       <div class="tog"><span>${t("scan")}</span><button class="sw ${st.scan_open ? "on" : ""}" data-sw="scan_open"></button></div>
       <div class="tog"><span>${t("ratings")}</span><button class="sw ${st.ratings_open ? "on" : ""}" data-sw="ratings_open"></button></div>
       <div style="margin-top:12px;font-weight:700;color:var(--navy);font-size:14px">${t("timer")}</div>
-      <div class="row" style="margin-top:8px">${[5, 10, 12, 15].map((m) => `<button class="btn btn--ghost" data-tm="${m}">${m} min</button>`).join("")}
+      <div class="row" style="margin-top:8px">${[...new Set([5, 10, +(liveData?.agenda?.find((a) => a.phase === "work")?.minutes ?? 12), 15])].sort((a, b) => a - b).map((m) => `<button class="btn btn--ghost" data-tm="${m}">${m} min</button>`).join("")}
         <button class="btn btn--ghost" data-tm="+2">+2</button><button class="btn btn--ghost" data-tm="0">${t("stop")}</button></div>
     </div>
     <div class="box"><h2>${t("code")}<small>${st.coded_at ? t("coded") + " " + new Date(st.coded_at).toLocaleTimeString() : t("notCoded")}</small></h2>
@@ -297,7 +373,7 @@ function render(force) {
   }
   const k = kpisHtml(s); if (k !== lastKpi) { $("#kpis").innerHTML = k; lastKpi = k; }
   const tb = tablesHtml(s); if (tb !== lastTab) { $("#tbls").innerHTML = tb; lastTab = tb; }
-  paintQa();
+  paintQa(); paintSide();
   tick();
 }
 // one delegated click handler: survives re-renders
@@ -309,6 +385,11 @@ app.addEventListener("click", (e) => {
   if (d.a === "showq") return act(() => B.showQ(!liveData?.show));
   if (d.qa) return act(() => B.answer(+d.qa, d.v === "1"));
   if (d.a === "csv") return downloadCsv();
+  if (d.a === "party") return act(() => B.celebrate(!liveData.celebrate));
+  if (d.a === "clock") { if (liveData.start && !confirm(t("rcQ"))) return; return act(() => B.clock(!liveData.start)); }
+  if (d.a === "editag") return editAgenda();
+  if (d.a === "cancelag") { editing = false; lastAg = ""; return paintSide(); }
+  if (d.a === "saveag") { const m = Object.fromEntries($$("[data-min]").map((i) => [i.dataset.min, Math.max(0, Math.min(240, +i.value || 0))])); editing = false; lastAg = ""; return act(() => B.agenda(m), "OK"); }
   if (d.sl) return goSlide((st.slide || 1) + (+d.sl));
   if (d.sw) return act(() => B.set({ [d.sw]: !st[d.sw] }));
   if (d.tm) {
@@ -328,6 +409,7 @@ app.addEventListener("click", (e) => {
   if (d.a === "pass") { const n = prompt(t("newPass")); if (n) act(async () => { await rpc("mod_change_password", { p: pass, newp: n }); pass = n; sessionStorage.setItem("wsc-mod-pass", n); }, "OK"); }
 });
 function tick() {
+  clockTick();
   const el = $("#clk"); if (!el || !snap) return;
   const end = snap.state.timer_end ? new Date(snap.state.timer_end).getTime() : null;
   el.textContent = end ? fmtClock(end - (Date.now() + skew)) : "--:--";

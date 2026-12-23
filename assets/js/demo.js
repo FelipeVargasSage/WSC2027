@@ -142,21 +142,33 @@
     [30, null, 6, "How early should Marketing be involved?"]];
 
   function Engine() {
-    let feed = [], counts = {}, ticks = 0, qShow = false, asked = [], done = new Set();
+    let feed = [], counts = {}, ticks = 0, base = {}, qShow = false, party = false, asked = [], done = new Set();
+    let minutes = { ...WSC.AGENDA }, start = null, entered_at = null, actual = {};
+    const prior = (k) => ORDER.slice(0, ORDER.indexOf(k)).reduce((s, x) => s + minutes[x] * 60000, 0);
+    function clock(run) { actual = {}; start = run ? Date.now() - prior(state.phase) : null; entered_at = run ? Date.now() : null; }
+    function agenda(m) { ORDER.forEach((k) => { if (m[k] != null) minutes[k] = Math.max(0, Math.min(240, +m[k])); }); }
+    function onPhase(from, to) {
+      if (entered_at) actual[from] = (actual[from] || 0) + (Date.now() - entered_at) / 1000;
+      if (!start && to !== "welcome") start = Date.now() - prior(to);
+      entered_at = start ? Date.now() : null; qShow = false; party = false;
+    }
     function liveSnap() {
       const e = elapsed("talk");
-      if (state.phase === "talk") {
-        const due = Math.floor(e / 900);
-        while (ticks < due) {
-          ticks++;
+      if (WSC.REACT_PHASES.includes(state.phase)) {
+        const due = Math.floor(elapsed(state.phase) / 900);
+        if (due < (base[state.phase] || 0)) base[state.phase] = 0;
+        while ((base[state.phase] || 0) < due) {
+          base[state.phase] = (base[state.phase] || 0) + 1; ticks++;
           const kind = ["like", "like", "love", "like", "wow", "love"][Math.floor(rnd(ticks) * 6)];
           feed.push({ id: ticks, kind }); if (feed.length > 12) feed.shift();
-          const k = state.slide + "|" + kind; counts[k] = (counts[k] || 0) + 1;
+          const k = state.phase + "|" + (state.phase === "talk" ? state.slide : 0) + "|" + kind; counts[k] = (counts[k] || 0) + 1;
         }
       }
       QS.forEach((q, i) => { if (e >= q[0] * 1000 && !asked.find((a) => a.id === i + 1)) asked.unshift({ id: i + 1, name: q[1], slide: q[2], body: q[3], at: "" }); });
       return { show: qShow, feed: feed.slice(), questions: asked.map((q) => ({ ...q, answered: done.has(q.id) })),
-        reactions: Object.entries(counts).map(([k, n]) => { const [sl, kind] = k.split("|"); return { slide: +sl, kind, n }; }) };
+        reactions: Object.entries(counts).map(([k, n]) => { const [phase, sl, kind] = k.split("|"); return { phase, slide: +sl, kind, n }; }),
+        celebrate: party, start: start && new Date(start).toISOString(), entered: entered_at && new Date(entered_at).toISOString(),
+        agenda: ORDER.map((k) => ({ phase: k, minutes: minutes[k], actual: Math.round(actual[k] || 0) })) };
     }
     function showQ(v) { qShow = v; }
     function answer(id, v) { if (v) done.add(id); else done.delete(id); }
@@ -171,9 +183,9 @@
     }
     function set(patch) {
       if (patch.phase && patch.phase !== state.phase) {
-        entered[patch.phase] = performance.now();
+        entered[patch.phase] = performance.now(); onPhase(state.phase, patch.phase);
         if (patch.phase === "scan") patch.scan_open = true;
-        if (patch.phase === "work") { patch.ratings_open = true; if (!state.timer_end) patch.timer_end = new Date(Date.now() + 12 * 60000).toISOString(); }
+        if (patch.phase === "work") { patch.ratings_open = true; if (!state.timer_end) patch.timer_end = new Date(Date.now() + minutes.work * 60000).toISOString(); }
         if (patch.phase === "vote") patch.ratings_open = false;
         if (["results", "vote", "reveal", "close"].includes(patch.phase)) patch.scan_open = false;
       }
@@ -183,7 +195,7 @@
     function reset() {
       Object.assign(state, { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, slide: 1 });
       entered = { welcome: performance.now() }; codeAt = null;
-      feed = []; counts = {}; ticks = 0; qShow = false; asked = []; done = new Set();
+      feed = []; counts = {}; ticks = 0; base = {}; clock(false); party = false; qShow = false; asked = []; done = new Set();
     }
 
     function snapshot() {
@@ -271,7 +283,7 @@
       }
       return { state: Object.assign({}, state), now: new Date().toISOString(), cases: CASES, people, tables, ratings, votes: voteList, reveal, demoMe, live: liveSnap() };
     }
-    return { set, code, reset, snapshot, showQ, answer };
+    return { set, code, reset, snapshot, showQ, answer, clock, agenda, celebrate: (v) => { party = v; } };
   }
 
   window.WSCDemo = { Engine, CASES };
