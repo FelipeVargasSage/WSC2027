@@ -58,6 +58,13 @@
   .choose { border: 2px solid var(--line); padding: 16px; margin-bottom: 12px; }
   .choose.sage { border-left: 8px solid var(--blue); } .choose.am { border-left: 8px solid var(--am); }
   .choose h3 { font-size: 20px; margin: 6px 0 8px; }
+  .reacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .reacts button { background: var(--pale); border: 0; border-radius: 12px; padding: 12px 0 8px; font-size: 30px; line-height: 1; color: var(--navy); }
+  .reacts button small { display: block; font-size: 12px; font-weight: 700; margin-top: 6px; }
+  .reacts button:active, .reacts button.hit { background: var(--teal); transform: scale(.96); }
+  .ask { margin-top: 20px; }
+  .ask .anon { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; font-size: 14px; color: var(--navy); font-weight: 600; }
+  .ask .anon input { width: 20px; height: 20px; }
   .lbl { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
 </style>
 </head>
@@ -201,9 +208,32 @@ function talkView() {
   app.innerHTML = `<p class="lbl" style="margin:0 0 10px">Live presentation</p>
     <img class="slide" id="slideImg" src="${WSC.slideSrc(n)}" alt="Current slide">
     <div class="slideMeta"><span id="slideN">Slide ${n} of ${WSC.C.SLIDES}</span><span>Follows the big screen</span></div>
+    <div class="reacts">${WSC.REACTIONS.map((r) => `<button type="button" data-react="${r.key}" aria-label="${r.label}">${r.emoji}<small>${r.label}</small></button>`).join("")}</div>
+    <form class="ask" id="askForm"><label class="field" style="margin:0"><span>Ask a question</span><textarea class="textarea" id="qText" maxlength="300" placeholder="We will collect it and answer it later"></textarea></label>
+      <label class="anon"><input type="checkbox" id="qAnon"> Send anonymously</label>
+      <button class="btn btn--block btn--blue" type="submit" id="qSend">Send question</button></form>
     <div class="callout" style="margin-top:20px">Right after the talk: the workshop <b>${esc(WSC.C.WORKSHOP)}</b>. Keep the cards on your table face down until we say go.</div>`;
   setSticky("");
+  wireTalk();
   WSC.preloadSlides();
+}
+
+function wireTalk() {
+  $$("[data-react]").forEach((b) => b.onclick = async () => {
+    b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 350);
+    if (isDemo) return toast("Demo mode: reactions are simulated");
+    await rpc("p_react", { pid, k: b.dataset.react }).catch(() => toast("Could not send. Try again."));
+  });
+  $("#askForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $("#qText").value.trim(); if (q.length < 3) return toast("Write your question first");
+    if (isDemo) return toast("Demo mode: questions are simulated");
+    $("#qSend").disabled = true;
+    const r = await rpc("p_ask", { pid, q, anon: $("#qAnon").checked }).catch(() => ({ status: "error" }));
+    $("#qSend").disabled = false;
+    if (r.status === "ok") { $("#qText").value = ""; document.activeElement.blur(); toast("Question sent. Thank you!"); }
+    else toast(r.status === "wait" ? "Wait a few seconds before the next question" : r.status === "closed" ? "The presentation has ended" : "Could not send. Try again.", 3500);
+  };
 }
 
 function waitView() {

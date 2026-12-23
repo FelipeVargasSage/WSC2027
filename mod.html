@@ -48,6 +48,15 @@
   .login { max-width: 380px; margin: 40px auto; padding: 0 18px; }
   .timer { font-family: var(--font-display); font-weight: 700; font-size: 34px; color: var(--navy); }
   .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  .rx { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; color: var(--navy); }
+  .rx th { font-size: 20px; font-weight: 400; } .rx td, .rx th { padding: 5px 4px; border-bottom: 1px solid var(--pale); text-align: center; }
+  .rx td:first-child { text-align: left; }
+  summary { cursor: pointer; font-weight: 700; color: var(--navy); font-size: 13px; margin-top: 6px; }
+  .qs { max-height: 340px; overflow: auto; margin-top: 12px; }
+  .qrow { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--pale); font-size: 14px; overflow-wrap: anywhere; }
+  .qrow .m { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .qrow.done { opacity: .5; }
+  .qrow button { background: none; border: 2px solid var(--line); color: var(--navy); font-size: 11px; font-weight: 700; padding: 6px 8px; flex: none; }
   a.lnk { color: var(--navy); font-weight: 700; }
 </style>
 </head>
@@ -61,7 +70,7 @@
 <script src="assets/js/common.js"></script>
 <script src="assets/js/demo.js"></script>
 <script>
-const { $, $$, esc, toast, isDemo, rpc, PHASES, FIELDS, DemoBus, activeCases, caseById, filledCount, fallbackCode, fmtClock } = WSC;
+const { $, $$, esc, toast, isDemo, rpc, REACTIONS, PHASES, FIELDS, DemoBus, activeCases, caseById, filledCount, fallbackCode, fmtClock } = WSC;
 let L = localStorage.getItem("wsc-mod-lang") || "es";
 const T = {
   es: { title: "Moderador", pass: "Clave del moderador", enter: "Entrar", demo: "Ver modo demo", demoHint: "Simulación fija con participantes ficticios. No toca los datos reales.",
@@ -74,7 +83,8 @@ const T = {
     changePass: "Cambiar clave", newPass: "Nueva clave", demoOn: "MODO DEMO", demoRestart: "Reiniciar simulación", resetTableQ: "¿Reiniciar la mesa",
     codeFallback: "Sin clave de IA: se codificó por palabras clave.", codeOk: "Respuestas codificadas", nothing: "Aún no hay respuestas",
     tipCode: "Resume con IA cada pregunta por caso. Puedes volver a codificar cuando lleguen más respuestas.",
-    talkT: "Presentación", prev: "Anterior", nextSl: "Siguiente", toWorkshop: "Pasar al taller", noNotes: "Sin notas para esta diapositiva.", notesDemo: "Las notas del presentador aparecen aquí en el modo real (no se muestran en la demo)." },
+    talkT: "Presentación", prev: "Anterior", nextSl: "Siguiente", toWorkshop: "Pasar al taller", noNotes: "Sin notas para esta diapositiva.", notesDemo: "Las notas del presentador aparecen aquí en el modo real (no se muestran en la demo).",
+    qa: "Preguntas y reacciones", showQ: "Ver preguntas en pantalla", hideQ: "Quitar preguntas de la pantalla", anon: "Anónima", answered: "Respondida", reopen: "Reabrir", noQ: "Aún no hay preguntas.", thisSl: "Esta diapositiva", total: "Total", bySlide: "Por diapositiva", slideW: "Diapositiva", dl: "Descargar (CSV)" },
   en: { title: "Moderator", pass: "Moderator password", enter: "Sign in", demo: "Open demo mode", demoHint: "Fixed simulation with fictitious participants. Real data is not touched.",
     wrong: "Wrong password", people: "People", countries: "Countries", tables: "Tables with case", submitted: "Submitted", scores: "Scorecards", votes: "Votes",
     phase: "Phase on screen", next: "Next phase", controls: "Controls", scan: "Card scanning open", ratings: "Scorecards open to participants",
@@ -85,7 +95,8 @@ const T = {
     changePass: "Change password", newPass: "New password", demoOn: "DEMO MODE", demoRestart: "Restart simulation", resetTableQ: "Reset table",
     codeFallback: "No AI key: coded by keywords.", codeOk: "Answers coded", nothing: "No answers yet",
     tipCode: "AI summarizes each question per case. You can code again as more answers arrive.",
-    talkT: "Presentation", prev: "Previous", nextSl: "Next", toWorkshop: "Go to the workshop", noNotes: "No notes for this slide.", notesDemo: "Speaker notes show here in live mode (hidden in the demo)." }
+    talkT: "Presentation", prev: "Previous", nextSl: "Next", toWorkshop: "Go to the workshop", noNotes: "No notes for this slide.", notesDemo: "Speaker notes show here in live mode (hidden in the demo).",
+    qa: "Questions and reactions", showQ: "Show questions on screen", hideQ: "Remove questions from screen", anon: "Anonymous", answered: "Answered", reopen: "Reopen", noQ: "No questions yet.", thisSl: "This slide", total: "Total", bySlide: "By slide", slideW: "Slide", dl: "Download (CSV)" }
 };
 const t = (k) => T[L][k] || k;
 $("#lang").onclick = () => { L = L === "es" ? "en" : "es"; localStorage.setItem("wsc-mod-lang", L); $("#lang").textContent = L === "es" ? "EN" : "ES"; render(true); };
@@ -97,10 +108,13 @@ let snap = null, skew = 0, busy = false;
 
 /* ---------- backends ---------- */
 const live = {
+  live: () => rpc("mod_live", { p: pass }),
+  showQ: (v) => rpc("mod_show_questions", { p: pass, v }),
+  answer: (qid, v) => rpc("mod_answer", { p: pass, qid, v }),
   snapshot: () => rpc("screen_snapshot"),
   set: (patch) => rpc("mod_set", { p: pass, patch }),
   resetTable: (tn) => rpc("mod_reset_table", { p: pass, t: tn }),
-  resetAll: () => rpc("mod_reset_all", { p: pass }),
+  async resetAll() { await rpc("mod_reset_all", { p: pass }); await rpc("mod_reset_live", { p: pass }); },
   async code() {
     try {
       const { data, error } = await WSC.client().functions.invoke("code-responses", { body: { pass } });
@@ -115,6 +129,9 @@ const live = {
 };
 let engine = null;
 const demo = {
+  live: async () => engine.snapshot().live,
+  showQ: async (v) => engine.showQ(v),
+  answer: async (qid, v) => engine.answer(qid, v),
   snapshot: async () => engine.snapshot(),
   set: async (patch) => engine.set(patch),
   resetTable: async () => {},
@@ -148,6 +165,7 @@ async function act(fn, msg) {
 }
 function setPhase(k) {
   const patch = { phase: k };
+  if (liveData?.show) B.showQ(false).catch(() => {});
   if (!isDemo) {
     if (k === "scan") patch.scan_open = true;
     if (k === "work") { patch.scan_open = true; patch.ratings_open = true; }
@@ -174,7 +192,7 @@ function tablesHtml(s) {
     <div>${c ? `<div class="c"><span class="pill ${c.brand === "AM" ? "am" : ""}"></span>${esc(c.title)}</div><div class="m">${x.leader ? esc(x.leader) : t("noLeader")} - ${filledCount(x.r)}/7${x.submitted ? " - OK" : ""} - ${x.members || 0} pax</div>` : `<div class="m">${t("choosing")} (${esc(x.sage)} / ${esc(x.am)})</div>`}</div>
     <button data-rt="${x.t}">${t("reset")}</button></div>`; }).join("");
 }
-let lastSkel = "", lastKpi = "", lastTab = "", notes = null;
+let liveData = null, lastQa = "", lastSkel = "", lastKpi = "", lastTab = "", notes = null;
 function talkBox(st) {
   const n = st.slide || 1, N = WSC.C.SLIDES;
   const note = notes ? (notes[n] || "") : null;
@@ -198,6 +216,36 @@ addEventListener("keydown", (e) => {
   if (["ArrowRight", "PageDown"].includes(e.key)) goSlide((snap.state.slide || 1) + 1);
   if (["ArrowLeft", "PageUp"].includes(e.key)) goSlide((snap.state.slide || 1) - 1);
 });
+function qaHtml(s) {
+  const d = liveData; if (!d) return "";
+  const slide = s.state.slide || 1;
+  const sum = (k, sl) => d.reactions.filter((r) => r.kind === k && (sl == null || r.slide === sl)).reduce((a, r) => a + r.n, 0);
+  const slides = [...new Set(d.reactions.map((r) => r.slide))].sort((a, b) => a - b);
+  const open = d.questions.filter((q) => !q.answered).length;
+  const row = (label, sl) => `<tr><td>${label}</td>${REACTIONS.map((r) => `<td>${sum(r.key, sl)}</td>`).join("")}</tr>`;
+  return `<h2>${t("qa")}<small>${open} / ${d.questions.length}</small></h2>
+    <button class="btn ${d.show ? "btn--danger" : "btn--teal"} btn--block" data-a="showq" style="min-height:56px">${d.show ? t("hideQ") : t("showQ") + " (" + open + ")"}</button>
+    <table class="rx"><tr><th></th>${REACTIONS.map((r) => `<th>${r.emoji}</th>`).join("")}</tr>${s.state.phase === "talk" ? row(t("thisSl"), slide) : ""}${row("<b>" + t("total") + "</b>", null)}</table>
+    ${slides.length ? `<details id="bys"><summary>${t("bySlide")}</summary><table class="rx">${slides.map((n) => row(t("slideW") + " " + n, n)).join("")}</table></details>` : ""}
+    <div class="qs">${d.questions.length ? d.questions.map((q) => `<div class="qrow ${q.answered ? "done" : ""}"><div><div>${esc(q.body)}</div><div class="m">${q.name ? esc(q.name) : t("anon")} - ${t("slideW")} ${q.slide}</div></div>
+      <button data-qa="${q.id}" data-v="${q.answered ? 0 : 1}">${q.answered ? t("reopen") : t("answered")}</button></div>`).join("") : `<p class="note">${t("noQ")}</p>`}</div>
+    <button class="btn btn--ghost btn--block" data-a="csv" style="margin-top:10px">${t("dl")}</button>`;
+}
+function downloadCsv() {
+  const cell = (v) => { let x = String(v ?? ""); if (/^[=+\-@]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
+  const rows = [["type", "slide", "name", "question_or_reaction", "count", "answered", "time"],
+    ...liveData.questions.slice().reverse().map((q) => ["question", q.slide, q.name || "Anonymous", q.body, 1, q.answered ? "yes" : "no", q.at || ""]),
+    ...liveData.reactions.map((r) => ["reaction", r.slide, "", r.kind, r.n, "", ""])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
+  a.download = "preguntas y reacciones.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function paintQa() {
+  const el = $("#qabox"); if (!el || !snap) return;
+  const h = qaHtml(snap); if (h === lastQa) return;
+  const open = $("#bys")?.open; el.innerHTML = lastQa = h; el.classList.toggle("hidden", !h);
+  if (open && $("#bys")) $("#bys").open = true;
+}
 function render(force) {
   if (!snap) return;
   const s = snap, st = s.state;
@@ -206,7 +254,7 @@ function render(force) {
   const hasAnswers = s.tables.some((x) => filledCount(x.r));
   const skel = JSON.stringify([st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
   if (force || skel !== lastSkel) {
-    lastSkel = skel; lastKpi = ""; lastTab = "";
+    lastSkel = skel; lastKpi = ""; lastTab = ""; lastQa = "";
     $("#ht").textContent = isDemo ? "Demo" : t("title");
     const ci = PHASES.findIndex((p) => p.key === st.phase);
     app.innerHTML = `
@@ -215,6 +263,7 @@ function render(force) {
       <a class="btn btn--ghost" href="index.html?demo=1" target="_blank">${t("openPart")}</a>
       <button class="btn btn--ghost" data-a="demoreset">${t("demoRestart")}</button></div></div>` : ""}
     ${st.phase === "talk" ? talkBox(st) : ""}
+    <div class="box hidden" id="qabox" style="border-top-color:var(--teal)"></div>
     <div class="box"><div class="kpis" id="kpis"></div></div>
     <div class="box"><h2>${t("phase")}</h2>
       <div class="phases">${PHASES.map((p, i) => `<button class="ph ${i === ci ? "on" : i < ci ? "past" : ""}" data-p="${p.key}"><i>${i + 1}</i>${esc(p[L])}<small>${esc(L === "es" ? p.en : p.es)}</small></button>`).join("")}</div>
@@ -247,6 +296,7 @@ function render(force) {
   }
   const k = kpisHtml(s); if (k !== lastKpi) { $("#kpis").innerHTML = k; lastKpi = k; }
   const tb = tablesHtml(s); if (tb !== lastTab) { $("#tbls").innerHTML = tb; lastTab = tb; }
+  paintQa();
   tick();
 }
 // one delegated click handler: survives re-renders
@@ -255,6 +305,9 @@ app.addEventListener("click", (e) => {
   const b = e.target.closest("button,[data-p]"); if (!b || !snap) return;
   const st = snap.state, d = b.dataset;
   if (d.p) return setPhase(d.p);
+  if (d.a === "showq") return act(() => B.showQ(!liveData.show));
+  if (d.qa) return act(() => B.answer(+d.qa, d.v === "1"));
+  if (d.a === "csv") return downloadCsv();
   if (d.sl) return goSlide((st.slide || 1) + (+d.sl));
   if (d.sw) return act(() => B.set({ [d.sw]: !st[d.sw] }));
   if (d.tm) {
@@ -283,7 +336,8 @@ setInterval(tick, 500);
 async function pull() {
   try {
     snap = await B.snapshot(); skew = snap.now ? new Date(snap.now).getTime() - Date.now() : 0;
-    if (isDemo) DemoBus.post({ type: "snap", snap });
+    if (isDemo) { DemoBus.post({ type: "snap", snap }); liveData = snap.live; }
+    else liveData = await B.live().catch(() => liveData);
     render();
   } catch (e) { console.warn(e); }
 }

@@ -40,6 +40,8 @@
     { key: "close", es: "Cierre", en: "Close" }
   ];
 
+  const REACTIONS = [ { key: "like", emoji: "\u{1F44D}", label: "Like" }, { key: "love", emoji: "\u2764\uFE0F", label: "Love" }, { key: "wow", emoji: "\u{1F62E}", label: "Wow" } ];
+
   /* ---------- small DOM helpers ---------- */
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
@@ -152,6 +154,6 @@
   function preloadSlides() { for (let i = 1; i <= C.SLIDES; i++) { const im = new Image(); im.src = slideSrc(i); } }
   function brandOf(c) { return c && c.brand === "AM" ? "am" : "sage"; }
 
-  window.WSC = { C, FIELDS, SCALES, RESOURCES, PHASES, $, $$, esc, toast, params, isDemo, client, rpc, DemoBus,
+  window.WSC = { C, REACTIONS, FIELDS, SCALES, RESOURCES, PHASES, $, $$, esc, toast, params, isDemo, client, rpc, DemoBus,
     caseById, activeCases, aggregates, filledCount, fieldText, fallbackCode, fmtClock, qrSvg, brandOf, slideSrc, preloadSlides };
 })();

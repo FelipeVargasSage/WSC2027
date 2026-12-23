@@ -134,7 +134,32 @@
   // fixed pseudo-random numbers so every run is identical
   function rnd(i) { const x = Math.sin(i * 9301 + 49297) * 233280; return x - Math.floor(x); }
 
+  // [seconds into the talk, name or null for anonymous, slide, question]
+  const QS = [[4, "Priya", 2, "How do you create urgency when the budget cycle is already closed?"],
+    [9, null, 3, "What do you do if procurement only talks about price?"],
+    [15, "Carlos", 4, "Do you have an example of proving value with usage data?"],
+    [22, "Emma", 5, "When is it right to walk away from a deal?"],
+    [30, null, 6, "How early should Marketing be involved?"]];
+
   function Engine() {
+    let feed = [], counts = {}, ticks = 0, qShow = false, asked = [], done = new Set();
+    function liveSnap() {
+      const e = elapsed("talk");
+      if (state.phase === "talk") {
+        const due = Math.floor(e / 900);
+        while (ticks < due) {
+          ticks++;
+          const kind = ["like", "like", "love", "like", "wow", "love"][Math.floor(rnd(ticks) * 6)];
+          feed.push({ id: ticks, kind }); if (feed.length > 12) feed.shift();
+          const k = state.slide + "|" + kind; counts[k] = (counts[k] || 0) + 1;
+        }
+      }
+      QS.forEach((q, i) => { if (e >= q[0] * 1000 && !asked.find((a) => a.id === i + 1)) asked.unshift({ id: i + 1, name: q[1], slide: q[2], body: q[3], at: "" }); });
+      return { show: qShow, feed: feed.slice(), questions: asked.map((q) => ({ ...q, answered: done.has(q.id) })),
+        reactions: Object.entries(counts).map(([k, n]) => { const [sl, kind] = k.split("|"); return { slide: +sl, kind, n }; }) };
+    }
+    function showQ(v) { qShow = v; }
+    function answer(id, v) { if (v) done.add(id); else done.delete(id); }
     const state = { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, max_per_case: 4, slide: 1 };
     let entered = { welcome: performance.now() }, codeAt = null, startedWall = Date.now();
     const idx = (k) => ORDER.indexOf(k);
@@ -158,6 +183,7 @@
     function reset() {
       Object.assign(state, { phase: "welcome", scan_open: false, ratings_open: false, timer_end: null, reveal_case: null, results_case: null, coded: null, coded_at: null, slide: 1 });
       entered = { welcome: performance.now() }; codeAt = null;
+      feed = []; counts = {}; ticks = 0; qShow = false; asked = []; done = new Set();
     }
 
     function snapshot() {
@@ -243,9 +269,9 @@
           vote_options: state.phase === "vote" ? vopts : null, reveal: reveal ? REVEAL[0] : null, tab, ratingDraft: rd
         };
       }
-      return { state: Object.assign({}, state), now: new Date().toISOString(), cases: CASES, people, tables, ratings, votes: voteList, reveal, demoMe };
+      return { state: Object.assign({}, state), now: new Date().toISOString(), cases: CASES, people, tables, ratings, votes: voteList, reveal, demoMe, live: liveSnap() };
     }
-    return { set, code, reset, snapshot };
+    return { set, code, reset, snapshot, showQ, answer };
   }
 
   window.WSCDemo = { Engine, CASES };
