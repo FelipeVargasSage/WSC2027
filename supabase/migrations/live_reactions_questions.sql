@@ -27,6 +27,7 @@ alter table public.live_rate enable row level security;
 create policy qa_state_read on public.qa_state for select using (true);
 create policy reactions_read on public.reactions for select using (true);
 alter publication supabase_realtime add table public.qa_state, public.reactions;
+grant select on public.reactions, public.qa_state to anon;
 
 create function public.p_react(pid uuid, k text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare ev record; n int;
