@@ -200,6 +200,7 @@ function talkBox(st) {
     <img src="${WSC.slideSrc(n)}" alt="" style="width:100%;display:block;aspect-ratio:16/9;background:var(--navy)">
     <div class="row" style="margin-top:10px"><button class="btn btn--ghost" data-sl="-1" ${n <= 1 ? "disabled" : ""} style="flex:1;min-height:58px">&larr; ${t("prev")}</button>
       <button class="btn btn--teal" data-sl="1" ${n >= N ? "disabled" : ""} style="flex:2;min-height:58px">${t("nextSl")} &rarr;</button></div>
+    <button class="btn ${liveData?.show ? "btn--danger" : "btn--ghost"} btn--block" style="margin-top:8px" data-a="showq">${liveData?.show ? t("hideQ") : t("showQ")}</button>
     ${n >= N ? `<button class="btn btn--block" style="margin-top:8px" data-p="instructions">${t("toWorkshop")}</button>` : ""}
     <div class="note" style="margin-top:12px;font-size:14px;color:var(--ink);line-height:1.5;white-space:pre-line">${note === null ? (isDemo ? t("notesDemo") : "") : (note ? esc(note) : `<span style="color:var(--muted)">${t("noNotes")}</span>`)}</div>
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px">${Array.from({ length: N }, (_, i) => `<img src="${WSC.slideSrc(i + 1, true)}" data-go="${i + 1}" alt="${i + 1}" style="width:100%;display:block;cursor:pointer;outline:${i + 1 === n ? "3px solid var(--teal)" : "none"};opacity:${i + 1 === n ? 1 : .75}">`).join("")}</div>
@@ -252,7 +253,7 @@ function render(force) {
   const actv = activeCases(s);
   const all = s.cases.filter((c) => !c.pending);
   const hasAnswers = s.tables.some((x) => filledCount(x.r));
-  const skel = JSON.stringify([st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
+  const skel = JSON.stringify([!!liveData?.show, st.slide, notes ? 1 : 0, st.phase, st.scan_open, st.ratings_open, st.results_case, st.reveal_case, st.coded_at, st.max_per_case, actv.map((c) => c.id), hasAnswers, L]);
   if (force || skel !== lastSkel) {
     lastSkel = skel; lastKpi = ""; lastTab = ""; lastQa = "";
     $("#ht").textContent = isDemo ? "Demo" : t("title");
@@ -305,7 +306,7 @@ app.addEventListener("click", (e) => {
   const b = e.target.closest("button,[data-p]"); if (!b || !snap) return;
   const st = snap.state, d = b.dataset;
   if (d.p) return setPhase(d.p);
-  if (d.a === "showq") return act(() => B.showQ(!liveData.show));
+  if (d.a === "showq") return act(() => B.showQ(!liveData?.show));
   if (d.qa) return act(() => B.answer(+d.qa, d.v === "1"));
   if (d.a === "csv") return downloadCsv();
   if (d.sl) return goSlide((st.slide || 1) + (+d.sl));
